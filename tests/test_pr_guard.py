@@ -348,3 +348,21 @@ def test_manifest_callback_rejects_unexpected_owner(tmp_path: Path) -> None:
     assert resp.status_code == 403
     assert not (tmp_path / "creds.json").exists()
 
+
+def test_root_landing_page(tmp_path: Path) -> None:
+    cfg = Settings(
+        github_app_id="123",
+        github_private_key=_generate_test_rsa_pem(),
+        github_webhook_secret="sec",
+        database_path=str(tmp_path / "db.sqlite"),
+        llm_api_key="",
+        llm_base_url="https://api.openai.com/v1",
+        llm_model="gpt-4o-mini",
+    )
+    client = TestClient(create_app(cfg))
+    resp = client.get("/")
+    assert resp.status_code == 200
+    assert "PR Guard AI by Arun LLC" in resp.text
+    assert "Connected &amp; Running" in resp.text
+
+

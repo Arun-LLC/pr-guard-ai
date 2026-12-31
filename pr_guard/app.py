@@ -34,6 +34,45 @@ def create_app(
     app.state.settings = cfg
     app.state.billing = store
 
+    @app.get("/", response_class=HTMLResponse)
+    async def root() -> HTMLResponse:
+        configured = bool(cfg.github_app_id and cfg.github_private_key)
+        status_text = "Connected &amp; Running" if configured else "Awaiting GitHub App Setup"
+        return HTMLResponse(
+            f"""<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>PR Guard AI — Arun LLC</title>
+  <style>
+    body {{ margin:0; font:16px/1.65 system-ui,sans-serif; background:#07111c; color:#eef6ff; }}
+    .wrap {{ max-width:760px; margin:48px auto; padding:0 20px; }}
+    .card {{ background:#0f2033; border:1px solid rgba(125,211,252,.2); border-radius:14px; padding:24px; }}
+    a {{ color:#64e2cb; text-decoration:none; }} a:hover {{ text-decoration:underline; }}
+    .pill {{ display:inline-block; padding:4px 12px; border-radius:999px; background:rgba(100,226,203,.15); color:#64e2cb; font-size:14px; font-weight:600; }}
+    ul {{ color:#c8daec; }}
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="card">
+      <span class="pill">{status_text}</span>
+      <h1 style="margin:14px 0 8px;">PR Guard AI by Arun LLC</h1>
+      <p style="color:#c8daec;">Automated GitHub Pull Request security scanning, secret-leak detection, bug checks, and AI code review.</p>
+      <ul>
+        <li><a href="https://github.com/apps/pr-guard-ai-by-arun-llc/installations/new">Install GitHub App</a></li>
+        <li><a href="https://arun-llc.github.io/">Product Homepage &amp; Pricing</a></li>
+        <li><a href="https://arun-llc.github.io/support.html">Support</a> &middot; <a href="https://arun-llc.github.io/privacy.html">Privacy Policy</a> &middot; <a href="https://arun-llc.github.io/terms.html">Terms of Service</a></li>
+        <li><a href="/health">Health Check JSON (<code>/health</code>)</a></li>
+      </ul>
+    </div>
+  </div>
+</body>
+</html>""",
+            status_code=200,
+        )
+
     @app.get("/health")
     async def health() -> dict[str, Any]:
         return {
