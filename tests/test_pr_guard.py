@@ -253,3 +253,98 @@ def test_critical_secret_sets_action_required_and_quota_blocks(tmp_path: Path) -
     assert r2.status_code == 200
     assert r2.json()["ok"] is False
     assert r2.json()["reason"] == "monthly_quota_exceeded"
+
+
+def test_manifest_callback_persists_credentials_and_locks_overwrite(tmp_path: Path, monkeypatch) -> None:
+    generated_pem = _generate_test_rsa_pem()
+    creds_file = tmp_path / "app_credentials.json"
+
+    def gh_handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/app-manifests/demo-code-123/conversions":
+            return httpx.Response(
+                201,
+                json={
+                    "id": 987654,
+                    "slug": "pr-guard-ai-by-arun-llc",
+                    "pem": generated_pem,
+                    "webhook_secret": "manifest-secret-xyz",
+                    "html_url": "https://github.com/organizations/Arun-LLC/settings/apps/pr-guard-ai-by-arun-llc",
+                    "owner": {"login": "Arun-LLC"},
+                },
+            )
+        return httpx.Response(404)
+
+    cfg = Settings(
+        github_app_id="",
+        github_private_key="",
+        github_webhook_secret="initial-placeholder",
+        database_path=str(tmp_path / "db.sqlite"),
+        llm_api_key="",
+        llm_base_url="https://api.openai.com/v1",
+        llm_model="gpt-4o-mini",
+        app_credentials_path=str(creds_file),
+        expected_app_owner="Arun-LLC",
+    )
+    client = TestClient(create_app(cfg, github_transport=httpx.MockTransport(gh_handler)))
+    assert client.get("/health").json()["configured"] is False
+
+    resp = client.get("/manifest/callback?code=demo-code-123")
+    assert resp.status_code == 200
+    assert "987654" in resp.text
+    assert client.get("/health").json()["configured"] is True
+
+    # New webhook secret works immediately without restart.
+    ping_body = b'{"zen":"keep it simple"}'
+    ping = client.post(
+        "/webhook",
+        content=ping_body,
+        headers={"X-GitHub-Event": "ping", "X-Hub-Signature-256": _sign(ping_body, "manifest-secret-xyz")},
+    )
+    assert ping.status_code == 200
+    assert ping.json()["ok"] is True
+
+    # Second callback cannot overwrite existing credentials.
+    resp2 = client.get("/manifest/callback?code=demo-code-123")
+    assert resp2.status_code == 409
+
+    # Restarting from env loads saved credentials automatically even if GITHUB_APP_ID is blank.
+    monkeypatch.setenv("DATABASE_PATH", str(tmp_path / "db.sqlite"))
+    monkeypatch.setenv("APP_CREDENTIALS_PATH", str(creds_file))
+    monkeypatch.setenv("GITHUB_APP_ID", "")
+    monkeypatch.setenv("GITHUB_PRIVATE_KEY", "")
+    monkeypatch.setenv("GITHUB_WEBHOOK_SECRET", "initial-placeholder")
+    reloaded = Settings.from_env()
+    assert reloaded.github_app_id == "987654"
+    assert reloaded.github_private_key == generated_pem
+    assert reloaded.github_webhook_secret == "manifest-secret-xyz"
+
+
+def test_manifest_callback_rejects_unexpected_owner(tmp_path: Path) -> None:
+    def gh_handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(
+            201,
+            json={
+                "id": 111,
+                "slug": "other-app",
+                "pem": _generate_test_rsa_pem(),
+                "webhook_secret": "sec",
+                "owner": {"login": "attacker-org"},
+            },
+        )
+
+    cfg = Settings(
+        github_app_id="",
+        github_private_key="",
+        github_webhook_secret="",
+        database_path=str(tmp_path / "db.sqlite"),
+        llm_api_key="",
+        llm_base_url="https://api.openai.com/v1",
+        llm_model="gpt-4o-mini",
+        app_credentials_path=str(tmp_path / "creds.json"),
+        expected_app_owner="Arun-LLC",
+    )
+    client = TestClient(create_app(cfg, github_transport=httpx.MockTransport(gh_handler)))
+    resp = client.get("/manifest/callback?code=abc")
+    assert resp.status_code == 403
+    assert not (tmp_path / "creds.json").exists()
+

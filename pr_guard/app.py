@@ -2,15 +2,18 @@
 
 from __future__ import annotations
 
+import html
 import json
+from dataclasses import replace
 from typing import Any
 
 import httpx
 from fastapi import FastAPI, Header, HTTPException, Request
+from fastapi.responses import HTMLResponse
 
 from .analyzer import analyze_pull_request, format_review_markdown
 from .billing import BillingStore
-from .config import Settings
+from .config import Settings, save_app_credentials
 from .github_client import GitHubAppClient
 from .security import verify_webhook_signature
 
@@ -32,8 +35,103 @@ def create_app(
     app.state.billing = store
 
     @app.get("/health")
-    async def health() -> dict[str, str]:
-        return {"status": "ok"}
+    async def health() -> dict[str, Any]:
+        return {
+            "status": "ok",
+            "configured": bool(cfg.github_app_id and cfg.github_private_key),
+        }
+
+    @app.get("/manifest/callback", response_class=HTMLResponse)
+    async def manifest_callback(request: Request, code: str = "") -> HTMLResponse:
+        nonlocal cfg
+        if not code.strip():
+            raise HTTPException(status_code=400, detail="Missing manifest code")
+        if cfg.github_app_id and cfg.github_private_key:
+            return HTMLResponse(
+                "<h2>PR Guard AI is already configured.</h2>"
+                "<p>Existing credentials are locked and cannot be overwritten via callback.</p>",
+                status_code=409,
+            )
+
+        headers = {
+            "Accept": "application/vnd.github+json",
+            "X-GitHub-Api-Version": "2022-11-28",
+            "User-Agent": "pr-guard-ai",
+        }
+        async with httpx.AsyncClient(timeout=15.0, transport=github_transport) as client:
+            resp = await client.post(
+                f"{cfg.github_api_base}/app-manifests/{code.strip()}/conversions",
+                headers=headers,
+            )
+        if resp.status_code >= 400:
+            raise HTTPException(
+                status_code=502,
+                detail=f"GitHub manifest conversion failed ({resp.status_code}): {resp.text[:300]}",
+            )
+
+        data = resp.json()
+        app_id = str(data.get("id") or "")
+        pem = str(data.get("pem") or "")
+        webhook_secret = str(data.get("webhook_secret") or cfg.github_webhook_secret)
+        slug = str(data.get("slug") or "")
+        html_url = str(data.get("html_url") or "")
+        owner_login = str(((data.get("owner") or {}).get("login")) or "")
+
+        if not app_id or not pem:
+            raise HTTPException(status_code=502, detail="GitHub response missing app id or private key")
+        if cfg.expected_app_owner and owner_login.lower() != cfg.expected_app_owner.lower():
+            raise HTTPException(status_code=403, detail=f"Unexpected app owner: {owner_login}")
+
+        if cfg.app_credentials_path:
+            save_app_credentials(
+                cfg.app_credentials_path,
+                {
+                    "app_id": app_id,
+                    "private_key": pem,
+                    "webhook_secret": webhook_secret,
+                    "slug": slug,
+                    "html_url": html_url,
+                    "owner": owner_login,
+                },
+            )
+
+        cfg = replace(
+            cfg,
+            github_app_id=app_id,
+            github_private_key=pem,
+            github_webhook_secret=webhook_secret,
+        )
+        app.state.settings = cfg
+
+        base_url = str(request.base_url).rstrip("/")
+        safe_slug = html.escape(slug or "pr-guard-ai")
+        safe_id = html.escape(app_id)
+        safe_owner = html.escape(owner_login or "Arun-LLC")
+        safe_settings_url = html.escape(
+            html_url or f"https://github.com/organizations/{safe_owner}/settings/apps/{safe_slug}"
+        )
+        safe_install_url = html.escape(f"https://github.com/apps/{slug}/installations/new" if slug else safe_settings_url)
+        safe_security_url = html.escape(f"https://github.com/organizations/{owner_login or 'Arun-LLC'}/settings/security")
+        safe_webhook_url = html.escape(f"{base_url}/webhook")
+
+        return HTMLResponse(
+            f"""<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>PR Guard AI Configured</title>
+<style>body{{font:16px/1.6 system-ui,sans-serif;background:#07111c;color:#eef6ff;max-width:760px;margin:40px auto;padding:0 20px}}a{{color:#64e2cb}}code{{background:#0f2033;padding:2px 6px;border-radius:6px}}</style>
+</head>
+<body>
+  <h1>PR Guard AI is connected and live!</h1>
+  <p>GitHub App <strong>{safe_slug}</strong> (App ID: <code>{safe_id}</code>) has been created in <strong>{safe_owner}</strong> and its App ID, Private Key, and Webhook Secret have been saved directly to your backend.</p>
+  <ol>
+    <li><a href="{safe_install_url}">Install PR Guard AI on repositories</a> to test automated PR reviews immediately.</li>
+    <li>Complete <a href="{safe_security_url}">Organization 2FA &amp; Publisher Verification</a> for <strong>{safe_owner}</strong>.</li>
+    <li>In <a href="{safe_settings_url}">GitHub App Settings → Marketplace</a>, set the Marketplace webhook URL to <code>{safe_webhook_url}</code> and attach Privacy (<code>https://arun-llc.github.io/privacy.html</code>), Terms (<code>https://arun-llc.github.io/terms.html</code>), and Support (<code>https://arun-llc.github.io/support.html</code>).</li>
+  </ol>
+</body>
+</html>""",
+            status_code=200,
+        )
 
     @app.get("/api/plan/{account_id}")
     async def get_plan(account_id: int) -> dict[str, Any]:
