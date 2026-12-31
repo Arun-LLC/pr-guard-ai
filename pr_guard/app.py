@@ -46,7 +46,7 @@ def create_app(
     cfg = settings or Settings.from_env()
     store = billing_store or BillingStore(cfg.database_path)
 
-    app = FastAPI(title="PR Guard AI", version="0.1.0")
+    app = FastAPI(title="PR Guard AI", version="0.1.0", docs_url=None, redoc_url=None)
     app.state.settings = cfg
     app.state.billing = store
 
