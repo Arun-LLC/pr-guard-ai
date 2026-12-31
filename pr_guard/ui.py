@@ -415,7 +415,7 @@ def render_page(
         </a>
         <nav class="nav-links">
           {nav_item("./", "Home", "home")}
-          {nav_item("setup.html", "1-Click Setup", "setup")}
+          {nav_item("docs.html", "Docs", "docs")}
           {nav_item("support.html", "Support", "support")}
           {nav_item("privacy.html", "Privacy", "privacy")}
           {nav_item("terms.html", "Terms", "terms")}
@@ -430,6 +430,7 @@ def render_page(
     <footer class="glass-footer">
       <span>© 2026 Arun LLC · PR Guard AI</span>
       <span>
+        <a href="docs.html">Docs</a> ·
         <a href="privacy.html">Privacy Policy</a> ·
         <a href="terms.html">Terms of Service</a> ·
         <a href="support.html">Support</a> ·
@@ -457,7 +458,7 @@ def render_home_page(*, configured: bool) -> str:
         <div class="cta">
           <a class="btn primary" href="{INSTALL_URL}">Install GitHub App →</a>
           <a class="btn" href="#plans">View Plans</a>
-          <a class="btn" href="setup.html">1-Click Setup</a>
+          <a class="btn" href="docs.html">Docs &amp; .prguard.yml</a>
         </div>
       </div>
 
@@ -633,6 +634,55 @@ def render_setup_page() -> str:
     )
 
 
+def render_docs_page() -> str:
+    """Render public documentation, .prguard.yml guide, and PR comment commands."""
+    yaml_sample = (
+        "# Optional .prguard.yml in the root of your repository\n"
+        "ignore_paths:\n"
+        "  - 'tests/**'\n"
+        "  - 'docs/**'\n"
+        "disable_rules:\n"
+        "  - 'Bare except clause'\n"
+        "enable_ai: true\n"
+        "custom_instructions: 'Prioritize auth checks and SQL injection safety.'\n"
+    )
+    body = f"""
+    <div class="glass-card" style="--d:0;max-width:900px;margin:0 auto;">
+      <span class="pill"><span class="pill-dot"></span>Quickstart &amp; Reference</span>
+      <h1><span class="grad-text">Documentation</span> &amp; <code>.prguard.yml</code></h1>
+      <p class="lead">Install PR Guard AI in one click with zero GitHub Actions YAML files required.</p>
+
+      <h3>1. Install on Any Repository</h3>
+      <ol>
+        <li>Open <a href="{INSTALL_URL}">Install PR Guard AI</a> and choose your account/repositories.</li>
+        <li>Open or update any Pull Request (<code>opened</code>, <code>synchronize</code>, or <code>reopened</code>).</li>
+        <li>Review the executive report, line annotations in <strong>Files changed</strong>, and click <strong>Commit suggestion</strong> on inline auto-fixes.</li>
+      </ol>
+
+      <h3>2. PR Comment Commands</h3>
+      <ul>
+        <li><code>/review</code> or <code>@pr-guard</code> — Re-runs PR Guard AI on demand from any PR comment.</li>
+      </ul>
+
+      <h3>3. Optional Per-Repo Configuration (<code>.prguard.yml</code>)</h3>
+      <pre class="manifest-pre">{html.escape(yaml_sample)}</pre>
+
+      <h3>4. What Gets Checked Automatically</h3>
+      <ul>
+        <li><strong>Secrets (Critical → blocks Check Run)</strong>: AWS keys, GitHub tokens, OpenAI/Anthropic keys, Stripe live keys, Google API keys, Hugging Face, Slack, Private Keys, DB URIs with passwords.</li>
+        <li><strong>Security &amp; Reliability (with 1-Click Fixes)</strong>: <code>subprocess(..., shell=True)</code>, <code>yaml.load()</code>, <code>verify=False</code>, <code>hashlib.md5/sha1</code>, bare <code>except:</code>, <code>eval/exec</code>, SQL interpolation, XSS sinks, GitHub Actions script injection, missing <code>timeout=</code>.</li>
+      </ul>
+      <p style="margin-top:20px;font-size:13.5px;color:var(--muted);">Want to self-host the open-source backend? See <a href="{REPO_URL}">GitHub source</a> or <a href="setup.html">self-hosted manifest setup</a>.</p>
+    </div>
+    """
+    return render_page(
+        title="Docs — PR Guard AI | Arun LLC",
+        description="Quickstart, PR comment commands, and .prguard.yml configuration for PR Guard AI.",
+        active_nav="docs",
+        body_html=body,
+    )
+
+
 def render_support_page() -> str:
     """Render the Support & post-install confirmation page."""
     body = f"""
@@ -644,7 +694,7 @@ def render_support_page() -> str:
 
     <div class="glass-card" style="--d:0;max-width:860px;margin:0 auto;">
       <span class="pill"><span class="pill-dot"></span>Customer Support</span>
-      <h1><span class="grad-text">Support</span> &amp; Onboarding</h1>
+      <h1><span class="grad-text">Support</span> &amp; Help</h1>
       <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px;margin:18px 0 24px;">
         <div class="glass-card" style="--d:1;padding:18px;">
           <h2 style="font-size:16px;">Email Support</h2>
@@ -655,25 +705,18 @@ def render_support_page() -> str:
           <p style="margin:0;"><a href="{REPO_URL}/issues" target="_blank" rel="noopener">Arun-LLC/pr-guard-ai/issues</a></p>
         </div>
         <div class="glass-card" style="--d:3;padding:18px;">
-          <h2 style="font-size:16px;">Install or Configure</h2>
-          <p style="margin:0;"><a href="{INSTALL_URL}">Manage App Installation →</a></p>
+          <h2 style="font-size:16px;">Manage Installation</h2>
+          <p style="margin:0;"><a href="{INSTALL_URL}">Configure Repositories →</a></p>
         </div>
       </div>
 
-      <h3>Marketplace Verification Checklist (Arun-LLC)</h3>
-      <ol>
-        <li>Deploy <code>Arun-LLC/pr-guard-ai</code> on HTTPS (<code>{BACKEND_ORIGIN}</code>).</li>
-        <li>Register &amp; install the GitHub App inside <code>Arun-LLC</code> via <a href="setup.html">1-Click Setup</a>.</li>
-        <li>In <code>Arun-LLC</code> Organization Settings: enforce 2FA, verify domain <code>arunkhatua.me</code> via DNS TXT, and complete Publisher Verification.</li>
-        <li>Point Marketplace listing URLs to:
-          <ul>
-            <li>Webhook URL: <code>{BACKEND_ORIGIN}/webhook</code></li>
-            <li>Privacy Policy: <code>{BACKEND_ORIGIN}/privacy.html</code></li>
-            <li>Terms of Service: <code>{BACKEND_ORIGIN}/terms.html</code></li>
-            <li>Support URL: <code>{BACKEND_ORIGIN}/support.html</code></li>
-          </ul>
-        </li>
-      </ol>
+      <h3>Common Questions</h3>
+      <ul>
+        <li><strong>How do I start scanning PRs?</strong> Install the app on your repo—no workflow YAML needed. Every new or updated PR is scanned automatically.</li>
+        <li><strong>How do I re-run a review?</strong> Comment <code>/review</code> or <code>@pr-guard</code> on the pull request, or push a new commit.</li>
+        <li><strong>How do I ignore generated files or tests?</strong> Add a <a href="docs.html"><code>.prguard.yml</code></a> file with <code>ignore_paths</code>.</li>
+        <li><strong>How is my code handled?</strong> Pull request diffs are scanned strictly in memory and never stored or used to train models. See <a href="privacy.html">Privacy Policy</a>.</li>
+      </ul>
     </div>
     """
     extra = f"""

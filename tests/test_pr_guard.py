@@ -386,6 +386,8 @@ def test_all_glass_pages_render(tmp_path: Path) -> None:
     )
     client = TestClient(create_app(cfg))
     expected_snippets = {
+        "/docs": ".prguard.yml",
+        "/docs.html": "Commit suggestion",
         "/setup": "Create GitHub App in Arun-LLC",
         "/setup.html": "https://mcp.arunkhatua.me",
         "/support": "support@arunkhatua.me",

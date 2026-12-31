@@ -23,6 +23,7 @@ from .config import Settings, save_app_credentials
 from .github_client import GitHubAppClient
 from .security import verify_webhook_signature
 from .ui import (
+    render_docs_page,
     render_home_page,
     render_manifest_result_page,
     render_privacy_page,
@@ -54,6 +55,11 @@ def create_app(
     async def root() -> HTMLResponse:
         configured = bool(cfg.github_app_id and cfg.github_private_key)
         return HTMLResponse(render_home_page(configured=configured), status_code=200)
+
+    @app.get("/docs", response_class=HTMLResponse)
+    @app.get("/docs.html", response_class=HTMLResponse)
+    async def docs_page() -> HTMLResponse:
+        return HTMLResponse(render_docs_page(), status_code=200)
 
     @app.get("/setup", response_class=HTMLResponse)
     @app.get("/setup.html", response_class=HTMLResponse)
