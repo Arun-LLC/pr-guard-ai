@@ -445,27 +445,21 @@ def test_hunk_lines_autofix_suggestions_and_expanded_rules() -> None:
 
 def test_prguard_yml_ignore_and_disable_rules() -> None:
     cfg = PrGuardConfig.from_yaml(
-        "\n".join(
-            [
-                "ignore_paths:",
-                "  - 'tests/**'",
-                "disable_rules:",
-                "  - 'Bare except clause'",
-            ]
-        )
+        "ignore_paths:\n"
+        "  - 'tests/**'\n"
+        "disable_rules:\n"
+        "  - 'Bare except clause'\n"
     )
-    diff = "\n".join(
-        [
-            "diff --git a/tests/helper.py b/tests/helper.py",
-            "+++ b/tests/helper.py",
-            "@@ -1,0 +1,1 @@",
-            "+eval('1+1')",
-            "diff --git a/src/worker.py b/src/worker.py",
-            "+++ b/src/worker.py",
-            "@@ -1,0 +1,2 @@",
-            "+except:",
-            "+yaml.load(data)",
-        ]
+    diff = (
+        "diff --git a/tests/helper.py b/tests/helper.py\n"
+        "+++ b/tests/helper.py\n"
+        "@@ -1,0 +1,1 @@\n"
+        "+eval('1+1')\n"
+        "diff --git a/src/worker.py b/src/worker.py\n"
+        "+++ b/src/worker.py\n"
+        "@@ -1,0 +1,2 @@\n"
+        "+except:\n"
+        "+yaml.load(data)\n"
     )
     findings, _ = scan_unified_diff_with_stats(diff, config=cfg)
     titles = [(f.file, f.title) for f in findings]

@@ -240,7 +240,7 @@ def scan_unified_diff_with_stats(
             current_file = raw_line[6:].strip()
             file_counts.setdefault(current_file, [0, 0])
             continue
-        if raw_line.startswith("--- ") or raw_line.startswith("diff --git "):
+        if raw_line.startswith(("--- ", "diff --git ")):
             continue
         hunk_match = _HUNK_RE.match(raw_line)
         if hunk_match:
@@ -476,8 +476,10 @@ def format_review_markdown(report: ReviewReport, plan_slug: str, used: int, limi
     lines.extend(
         [
             "",
-            f"<sub>Plan: `{plan_slug}` · Monthly checks used: `{used}/{limit}` · "
-            "Protected by [PR Guard AI](https://mcp.arunkhatua.me/) (comment `/review` to re-run)</sub>",
+            (
+                f"<sub>Plan: `{plan_slug}` · Monthly checks used: `{used}/{limit}` · "
+                "Protected by [PR Guard AI](https://mcp.arunkhatua.me/) (comment `/review` to re-run)</sub>"
+            ),
         ]
     )
     return "\n".join(lines)
