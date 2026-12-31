@@ -403,7 +403,7 @@ def test_all_glass_pages_render(tmp_path: Path) -> None:
 
 
 def test_hunk_lines_autofix_suggestions_and_expanded_rules() -> None:
-    stripe_key = "sk_live_" + "51NxExampleKey1234567890"
+    stripe_key = "sk_live_" + "51NxAlphaBetaKey1234567890"
     diff = "\n".join(
         [
             "diff --git a/app.py b/app.py",
