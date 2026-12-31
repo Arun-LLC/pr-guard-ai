@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import html
 import json
 from dataclasses import replace
 from typing import Any
@@ -16,6 +15,14 @@ from .billing import BillingStore
 from .config import Settings, save_app_credentials
 from .github_client import GitHubAppClient
 from .security import verify_webhook_signature
+from .ui import (
+    render_home_page,
+    render_manifest_result_page,
+    render_privacy_page,
+    render_setup_page,
+    render_support_page,
+    render_terms_page,
+)
 
 _PR_REVIEW_ACTIONS = frozenset({"opened", "synchronize", "reopened"})
 
@@ -35,43 +42,30 @@ def create_app(
     app.state.billing = store
 
     @app.get("/", response_class=HTMLResponse)
+    @app.get("/index.html", response_class=HTMLResponse)
     async def root() -> HTMLResponse:
         configured = bool(cfg.github_app_id and cfg.github_private_key)
-        status_text = "Connected &amp; Running" if configured else "Awaiting GitHub App Setup"
-        return HTMLResponse(
-            f"""<!doctype html>
-<html lang="en">
-<head>
-  <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>PR Guard AI — Arun LLC</title>
-  <style>
-    body {{ margin:0; font:16px/1.65 system-ui,sans-serif; background:#07111c; color:#eef6ff; }}
-    .wrap {{ max-width:760px; margin:48px auto; padding:0 20px; }}
-    .card {{ background:#0f2033; border:1px solid rgba(125,211,252,.2); border-radius:14px; padding:24px; }}
-    a {{ color:#64e2cb; text-decoration:none; }} a:hover {{ text-decoration:underline; }}
-    .pill {{ display:inline-block; padding:4px 12px; border-radius:999px; background:rgba(100,226,203,.15); color:#64e2cb; font-size:14px; font-weight:600; }}
-    ul {{ color:#c8daec; }}
-  </style>
-</head>
-<body>
-  <div class="wrap">
-    <div class="card">
-      <span class="pill">{status_text}</span>
-      <h1 style="margin:14px 0 8px;">PR Guard AI by Arun LLC</h1>
-      <p style="color:#c8daec;">Automated GitHub Pull Request security scanning, secret-leak detection, bug checks, and AI code review.</p>
-      <ul>
-        <li><a href="https://github.com/apps/pr-guard-ai-by-arun-llc/installations/new">Install GitHub App</a></li>
-        <li><a href="https://arun-llc.github.io/">Product Homepage &amp; Pricing</a></li>
-        <li><a href="https://arun-llc.github.io/support.html">Support</a> &middot; <a href="https://arun-llc.github.io/privacy.html">Privacy Policy</a> &middot; <a href="https://arun-llc.github.io/terms.html">Terms of Service</a></li>
-        <li><a href="/health">Health Check JSON (<code>/health</code>)</a></li>
-      </ul>
-    </div>
-  </div>
-</body>
-</html>""",
-            status_code=200,
-        )
+        return HTMLResponse(render_home_page(configured=configured), status_code=200)
+
+    @app.get("/setup", response_class=HTMLResponse)
+    @app.get("/setup.html", response_class=HTMLResponse)
+    async def setup_page() -> HTMLResponse:
+        return HTMLResponse(render_setup_page(), status_code=200)
+
+    @app.get("/support", response_class=HTMLResponse)
+    @app.get("/support.html", response_class=HTMLResponse)
+    async def support_page() -> HTMLResponse:
+        return HTMLResponse(render_support_page(), status_code=200)
+
+    @app.get("/privacy", response_class=HTMLResponse)
+    @app.get("/privacy.html", response_class=HTMLResponse)
+    async def privacy_page() -> HTMLResponse:
+        return HTMLResponse(render_privacy_page(), status_code=200)
+
+    @app.get("/terms", response_class=HTMLResponse)
+    @app.get("/terms.html", response_class=HTMLResponse)
+    async def terms_page() -> HTMLResponse:
+        return HTMLResponse(render_terms_page(), status_code=200)
 
     @app.get("/health")
     async def health() -> dict[str, Any]:
@@ -143,32 +137,20 @@ def create_app(
         app.state.settings = cfg
 
         base_url = str(request.base_url).rstrip("/")
-        safe_slug = html.escape(slug or "pr-guard-ai")
-        safe_id = html.escape(app_id)
-        safe_owner = html.escape(owner_login or "Arun-LLC")
-        safe_settings_url = html.escape(
-            html_url or f"https://github.com/organizations/{safe_owner}/settings/apps/{safe_slug}"
-        )
-        safe_install_url = html.escape(f"https://github.com/apps/{slug}/installations/new" if slug else safe_settings_url)
-        safe_security_url = html.escape(f"https://github.com/organizations/{owner_login or 'Arun-LLC'}/settings/security")
-        safe_webhook_url = html.escape(f"{base_url}/webhook")
-
+        owner = owner_login or "Arun-LLC"
+        settings_url = html_url or f"https://github.com/organizations/{owner}/settings/apps/{slug or 'pr-guard-ai'}"
+        install_url = f"https://github.com/apps/{slug}/installations/new" if slug else settings_url
+        security_url = f"https://github.com/organizations/{owner}/settings/security"
         return HTMLResponse(
-            f"""<!doctype html>
-<html lang="en">
-<head><meta charset="utf-8"><title>PR Guard AI Configured</title>
-<style>body{{font:16px/1.6 system-ui,sans-serif;background:#07111c;color:#eef6ff;max-width:760px;margin:40px auto;padding:0 20px}}a{{color:#64e2cb}}code{{background:#0f2033;padding:2px 6px;border-radius:6px}}</style>
-</head>
-<body>
-  <h1>PR Guard AI is connected and live!</h1>
-  <p>GitHub App <strong>{safe_slug}</strong> (App ID: <code>{safe_id}</code>) has been created in <strong>{safe_owner}</strong> and its App ID, Private Key, and Webhook Secret have been saved directly to your backend.</p>
-  <ol>
-    <li><a href="{safe_install_url}">Install PR Guard AI on repositories</a> to test automated PR reviews immediately.</li>
-    <li>Complete <a href="{safe_security_url}">Organization 2FA &amp; Publisher Verification</a> for <strong>{safe_owner}</strong>.</li>
-    <li>In <a href="{safe_settings_url}">GitHub App Settings → Marketplace</a>, set the Marketplace webhook URL to <code>{safe_webhook_url}</code> and attach Privacy (<code>https://arun-llc.github.io/privacy.html</code>), Terms (<code>https://arun-llc.github.io/terms.html</code>), and Support (<code>https://arun-llc.github.io/support.html</code>).</li>
-  </ol>
-</body>
-</html>""",
+            render_manifest_result_page(
+                slug=slug or "pr-guard-ai",
+                app_id=app_id,
+                owner=owner,
+                settings_url=settings_url,
+                install_url=install_url,
+                security_url=security_url,
+                webhook_url=f"{base_url}/webhook",
+            ),
             status_code=200,
         )
 

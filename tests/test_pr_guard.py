@@ -360,9 +360,40 @@ def test_root_landing_page(tmp_path: Path) -> None:
         llm_model="gpt-4o-mini",
     )
     client = TestClient(create_app(cfg))
-    resp = client.get("/")
-    assert resp.status_code == 200
-    assert "PR Guard AI by Arun LLC" in resp.text
-    assert "Connected &amp; Running" in resp.text
+    for path in ("/", "/index.html"):
+        resp = client.get(path)
+        assert resp.status_code == 200
+        assert "PR Guard AI" in resp.text
+        assert "Connected &amp; Running" in resp.text
+        assert "backdrop-filter: blur(" in resp.text
+
+
+def test_all_glass_pages_render(tmp_path: Path) -> None:
+    cfg = Settings(
+        github_app_id="",
+        github_private_key="",
+        github_webhook_secret="sec",
+        database_path=str(tmp_path / "db.sqlite"),
+        llm_api_key="",
+        llm_base_url="https://api.openai.com/v1",
+        llm_model="gpt-4o-mini",
+    )
+    client = TestClient(create_app(cfg))
+    expected_snippets = {
+        "/setup": "Create GitHub App in Arun-LLC",
+        "/setup.html": "https://mcp.arunkhatua.me",
+        "/support": "khatua462@gmail.com",
+        "/support.html": "installBanner",
+        "/privacy": "Privacy Policy",
+        "/privacy.html": "Privacy Policy",
+        "/terms": "Terms of Service",
+        "/terms.html": "Terms of Service",
+    }
+    for path, snippet in expected_snippets.items():
+        resp = client.get(path)
+        assert resp.status_code == 200, path
+        assert snippet in resp.text, path
+        assert "glass-card" in resp.text, path
+
 
 
