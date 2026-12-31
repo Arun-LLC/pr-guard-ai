@@ -66,6 +66,30 @@ class GitHubAppClient:
             resp.raise_for_status()
             return resp.text
 
+    async def fetch_repo_file(
+        self,
+        token: str,
+        repo_full_name: str,
+        path: str,
+        *,
+        ref: str | None = None,
+    ) -> str | None:
+        headers = {
+            "Authorization": f"token {token}",
+            "Accept": "application/vnd.github.raw+json",
+            "X-GitHub-Api-Version": "2022-11-28",
+        }
+        params = {"ref": ref} if ref else None
+        async with httpx.AsyncClient(timeout=10.0, transport=self.transport) as client:
+            resp = await client.get(
+                f"{self.api_base}/repos/{repo_full_name}/contents/{path.lstrip('/')}",
+                headers=headers,
+                params=params,
+            )
+            if resp.status_code != 200:
+                return None
+            return resp.text
+
     async def post_pr_comment(self, token: str, repo_full_name: str, pr_number: int, body: str) -> dict[str, Any]:
         headers = {
             "Authorization": f"token {token}",
@@ -81,6 +105,38 @@ class GitHubAppClient:
             resp.raise_for_status()
             return dict(resp.json())
 
+    async def post_pr_review(
+        self,
+        token: str,
+        repo_full_name: str,
+        pr_number: int,
+        *,
+        commit_id: str,
+        body: str,
+        comments: list[dict[str, Any]],
+        event: str = "COMMENT",
+    ) -> dict[str, Any]:
+        headers = {
+            "Authorization": f"token {token}",
+            "Accept": "application/vnd.github+json",
+            "X-GitHub-Api-Version": "2022-11-28",
+        }
+        payload: dict[str, Any] = {
+            "event": event,
+            "body": body,
+            "comments": comments,
+        }
+        if commit_id:
+            payload["commit_id"] = commit_id
+        async with httpx.AsyncClient(timeout=15.0, transport=self.transport) as client:
+            resp = await client.post(
+                f"{self.api_base}/repos/{repo_full_name}/pulls/{pr_number}/reviews",
+                headers=headers,
+                json=payload,
+            )
+            resp.raise_for_status()
+            return dict(resp.json())
+
     async def create_check_run(
         self,
         token: str,
@@ -90,12 +146,16 @@ class GitHubAppClient:
         conclusion: str,
         title: str,
         summary: str,
+        annotations: list[dict[str, Any]] | None = None,
     ) -> dict[str, Any]:
         headers = {
             "Authorization": f"token {token}",
             "Accept": "application/vnd.github+json",
             "X-GitHub-Api-Version": "2022-11-28",
         }
+        output: dict[str, Any] = {"title": title, "summary": summary}
+        if annotations:
+            output["annotations"] = annotations[:50]
         async with httpx.AsyncClient(timeout=15.0, transport=self.transport) as client:
             resp = await client.post(
                 f"{self.api_base}/repos/{repo_full_name}/check-runs",
@@ -105,7 +165,7 @@ class GitHubAppClient:
                     "head_sha": head_sha,
                     "status": "completed",
                     "conclusion": conclusion,
-                    "output": {"title": title, "summary": summary},
+                    "output": output,
                 },
             )
             resp.raise_for_status()

@@ -12,7 +12,13 @@ from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import rsa
 from fastapi.testclient import TestClient
 
-from pr_guard.analyzer import scan_unified_diff
+from pr_guard.analyzer import (
+    PrGuardConfig,
+    build_check_annotations,
+    build_inline_comments,
+    scan_unified_diff,
+    scan_unified_diff_with_stats,
+)
 from pr_guard.app import create_app
 from pr_guard.billing import BillingStore
 from pr_guard.config import Settings
@@ -382,7 +388,7 @@ def test_all_glass_pages_render(tmp_path: Path) -> None:
     expected_snippets = {
         "/setup": "Create GitHub App in Arun-LLC",
         "/setup.html": "https://mcp.arunkhatua.me",
-        "/support": "khatua462@gmail.com",
+        "/support": "support@arunkhatua.me",
         "/support.html": "installBanner",
         "/privacy": "Privacy Policy",
         "/privacy.html": "Privacy Policy",
@@ -394,6 +400,159 @@ def test_all_glass_pages_render(tmp_path: Path) -> None:
         assert resp.status_code == 200, path
         assert snippet in resp.text, path
         assert "glass-card" in resp.text, path
+
+
+def test_hunk_lines_autofix_suggestions_and_expanded_rules() -> None:
+    stripe_key = "sk_live_" + "51NxExampleKey1234567890"
+    diff = "\n".join(
+        [
+            "diff --git a/app.py b/app.py",
+            "+++ b/app.py",
+            "@@ -10,2 +42,7 @@ def run():",
+            " x = 1",
+            "+subprocess.run(cmd, shell=True)",
+            "+cfg = yaml.load(raw_text)",
+            "+requests.get('https://example.com', verify=False)",
+            "+except:",
+            f'+STRIPE = "{stripe_key}"',
+            "diff --git a/.github/workflows/ci.yml b/.github/workflows/ci.yml",
+            "+++ b/.github/workflows/ci.yml",
+            "@@ -1,1 +5,2 @@",
+            "+        run: echo ${{ github.event.pull_request.title }}",
+        ]
+    )
+    findings, stats = scan_unified_diff_with_stats(diff)
+    assert stats.files_changed == 2
+    assert stats.additions == 6
+
+    by_title = {f.title: f for f in findings}
+    assert by_title["Shell injection risk"].line == 43
+    assert by_title["Shell injection risk"].suggestion == "subprocess.run(cmd, shell=False)"
+    assert by_title["Unsafe YAML deserialization"].line == 44
+    assert by_title["Unsafe YAML deserialization"].suggestion == "cfg = yaml.safe_load(raw_text)"
+    assert by_title["TLS verification disabled"].suggestion == "requests.get('https://example.com', verify=True)"
+    assert by_title["HTTP call without timeout"].line == 45
+    assert by_title["Bare except clause"].suggestion == "except Exception:"
+    assert "Possible Stripe Live Key exposed in diff" in by_title
+    assert by_title["GitHub Actions script injection risk"].file == ".github/workflows/ci.yml"
+    assert by_title["GitHub Actions script injection risk"].line == 5
+
+    inline = build_inline_comments(findings)
+    assert any("```suggestion\nsubprocess.run(cmd, shell=False)\n```" in c["body"] for c in inline)
+    annotations = build_check_annotations(findings)
+    assert any(a["path"] == "app.py" and a["start_line"] == 43 for a in annotations)
+
+
+def test_prguard_yml_ignore_and_disable_rules() -> None:
+    cfg = PrGuardConfig.from_yaml(
+        "\n".join(
+            [
+                "ignore_paths:",
+                "  - 'tests/**'",
+                "disable_rules:",
+                "  - 'Bare except clause'",
+            ]
+        )
+    )
+    diff = "\n".join(
+        [
+            "diff --git a/tests/helper.py b/tests/helper.py",
+            "+++ b/tests/helper.py",
+            "@@ -1,0 +1,1 @@",
+            "+eval('1+1')",
+            "diff --git a/src/worker.py b/src/worker.py",
+            "+++ b/src/worker.py",
+            "@@ -1,0 +1,2 @@",
+            "+except:",
+            "+yaml.load(data)",
+        ]
+    )
+    findings, _ = scan_unified_diff_with_stats(diff, config=cfg)
+    titles = [(f.file, f.title) for f in findings]
+    assert ("tests/helper.py", "Dynamic code execution") not in titles
+    assert ("src/worker.py", "Bare except clause") not in titles
+    assert ("src/worker.py", "Unsafe YAML deserialization") in titles
+
+
+def test_inline_pr_review_check_annotations_and_issue_comment_trigger(tmp_path: Path) -> None:
+    secret = "wh-secret"
+    posted_reviews: list[dict] = []
+    posted_checks: list[dict] = []
+
+    def gh_handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/app/installations/21/access_tokens":
+            return httpx.Response(201, json={"token": "inst-tok"})
+        if request.url.path == "/repos/acme/api/pulls/7":
+            return httpx.Response(
+                200,
+                text=(
+                    "diff --git a/service.py b/service.py\n"
+                    "+++ b/service.py\n"
+                    "@@ -1,0 +12,1 @@\n"
+                    "+data = yaml.load(raw)\n"
+                ),
+            )
+        if request.url.path == "/repos/acme/api/contents/.prguard.yml":
+            return httpx.Response(200, text="enable_ai: false\n")
+        if request.url.path == "/repos/acme/api/issues/7/comments":
+            return httpx.Response(201, json={"id": 1})
+        if request.url.path == "/repos/acme/api/pulls/7/reviews":
+            posted_reviews.append(json.loads(request.content))
+            return httpx.Response(201, json={"id": 10})
+        if request.url.path == "/repos/acme/api/check-runs":
+            posted_checks.append(json.loads(request.content))
+            return httpx.Response(201, json={"id": 20})
+        return httpx.Response(404)
+
+    cfg = Settings(
+        github_app_id="555",
+        github_private_key=_generate_test_rsa_pem(),
+        github_webhook_secret=secret,
+        database_path=str(tmp_path / "db.sqlite"),
+        llm_api_key="",
+        llm_base_url="https://api.openai.com/v1",
+        llm_model="gpt-4o-mini",
+    )
+    client = TestClient(create_app(cfg, github_transport=httpx.MockTransport(gh_handler)))
+
+    pr_payload = json.dumps(
+        {
+            "action": "opened",
+            "installation": {"id": 21},
+            "repository": {"full_name": "acme/api", "owner": {"id": 300, "login": "acme"}},
+            "pull_request": {"number": 7, "head": {"sha": "sha777"}},
+        }
+    ).encode("utf-8")
+    r = client.post(
+        "/webhook",
+        content=pr_payload,
+        headers={"X-GitHub-Event": "pull_request", "X-Hub-Signature-256": _sign(pr_payload, secret)},
+    )
+    assert r.status_code == 200
+    assert r.json()["inline_comments"] == 1
+    assert len(posted_reviews) == 1
+    assert "yaml.safe_load(raw)" in posted_reviews[0]["comments"][0]["body"]
+    assert len(posted_checks[0]["output"]["annotations"]) == 1
+    assert posted_checks[0]["output"]["annotations"][0]["start_line"] == 12
+
+    comment_payload = json.dumps(
+        {
+            "action": "created",
+            "installation": {"id": 21},
+            "repository": {"full_name": "acme/api", "owner": {"id": 300, "login": "acme"}},
+            "issue": {"number": 7, "pull_request": {"url": "https://api.github.com/repos/acme/api/pulls/7"}},
+            "comment": {"body": "@pr-guard please /review this"},
+        }
+    ).encode("utf-8")
+    r2 = client.post(
+        "/webhook",
+        content=comment_payload,
+        headers={"X-GitHub-Event": "issue_comment", "X-Hub-Signature-256": _sign(comment_payload, secret)},
+    )
+    assert r2.status_code == 200
+    assert r2.json()["event"] == "issue_comment"
+    assert r2.json()["findings"] == 1
+
 
 
 

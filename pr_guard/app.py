@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 from dataclasses import replace
 from typing import Any
 
@@ -10,7 +11,13 @@ import httpx
 from fastapi import FastAPI, Header, HTTPException, Request
 from fastapi.responses import HTMLResponse
 
-from .analyzer import analyze_pull_request, format_review_markdown
+from .analyzer import (
+    PrGuardConfig,
+    analyze_pull_request,
+    build_check_annotations,
+    build_inline_comments,
+    format_review_markdown,
+)
 from .billing import BillingStore
 from .config import Settings, save_app_credentials
 from .github_client import GitHubAppClient
@@ -25,6 +32,7 @@ from .ui import (
 )
 
 _PR_REVIEW_ACTIONS = frozenset({"opened", "synchronize", "reopened"})
+_REVIEW_TRIGGER_RE = re.compile(r"(?i)(?:^|\s)(?:/review|@pr-guard)\b")
 
 
 def create_app(
@@ -198,12 +206,14 @@ def create_app(
                 "monthly_limit": sub.monthly_limit,
             }
 
-        if x_github_event == "pull_request":
-            action = str(payload.get("action", ""))
-            if action not in _PR_REVIEW_ACTIONS:
-                return {"ok": True, "ignored": action}
-
-            repo = payload.get("repository") or {}
+        async def _run_pr_review(
+            *,
+            event_name: str,
+            repo: dict[str, Any],
+            pr_number: int,
+            head_sha: str,
+            installation_id: int,
+        ) -> dict[str, Any]:
             owner = repo.get("owner") or {}
             account_id = int(owner.get("id") or 0)
             account_login = str(owner.get("login") or "")
@@ -217,12 +227,7 @@ def create_app(
                     "monthly_limit": sub.monthly_limit,
                 }
 
-            pr = payload.get("pull_request") or {}
-            pr_number = int(pr.get("number") or payload.get("number") or 0)
-            head_sha = str((pr.get("head") or {}).get("sha") or "")
             repo_full_name = str(repo.get("full_name") or "")
-            installation_id = int((payload.get("installation") or {}).get("id") or 0)
-
             gh = GitHubAppClient(
                 app_id=cfg.github_app_id,
                 private_key_pem=cfg.github_private_key,
@@ -231,12 +236,18 @@ def create_app(
             )
             token = await gh.get_installation_token(installation_id)
             diff_text = await gh.fetch_pr_diff(token, repo_full_name, pr_number)
+            raw_yaml = await gh.fetch_repo_file(
+                token, repo_full_name, ".prguard.yml", ref=head_sha or None
+            )
+            repo_cfg = PrGuardConfig.from_yaml(raw_yaml)
+
             report = await analyze_pull_request(
                 diff_text,
                 enable_ai=sub.ai_enabled,
                 llm_api_key=cfg.llm_api_key,
                 llm_base_url=cfg.llm_base_url,
                 llm_model=cfg.llm_model,
+                config=repo_cfg,
                 transport=llm_transport,
             )
             markdown = format_review_markdown(
@@ -246,6 +257,23 @@ def create_app(
                 limit=sub.monthly_limit,
             )
             await gh.post_pr_comment(token, repo_full_name, pr_number, markdown)
+
+            inline_comments = build_inline_comments(report.findings)
+            inline_posted = False
+            if inline_comments:
+                try:
+                    await gh.post_pr_review(
+                        token,
+                        repo_full_name,
+                        pr_number,
+                        commit_id=head_sha,
+                        body=f"PR Guard AI flagged {len(inline_comments)} inline item(s) with fixes/guidance.",
+                        comments=inline_comments,
+                    )
+                    inline_posted = True
+                except httpx.HTTPStatusError:
+                    inline_posted = False
+
             if head_sha:
                 await gh.create_check_run(
                     token,
@@ -254,15 +282,44 @@ def create_app(
                     conclusion=report.conclusion,
                     title=f"PR Guard AI ({len(report.findings)} findings)",
                     summary=markdown,
+                    annotations=build_check_annotations(report.findings),
                 )
             return {
                 "ok": True,
-                "event": "pull_request",
+                "event": event_name,
                 "findings": len(report.findings),
+                "inline_comments": len(inline_comments) if inline_posted else 0,
                 "conclusion": report.conclusion,
                 "tier": sub.tier,
                 "ai_enabled": sub.ai_enabled,
             }
+
+        if x_github_event == "pull_request":
+            action = str(payload.get("action", ""))
+            if action not in _PR_REVIEW_ACTIONS:
+                return {"ok": True, "ignored": action}
+            pr = payload.get("pull_request") or {}
+            return await _run_pr_review(
+                event_name="pull_request",
+                repo=payload.get("repository") or {},
+                pr_number=int(pr.get("number") or payload.get("number") or 0),
+                head_sha=str((pr.get("head") or {}).get("sha") or ""),
+                installation_id=int((payload.get("installation") or {}).get("id") or 0),
+            )
+
+        if x_github_event == "issue_comment":
+            action = str(payload.get("action", ""))
+            issue = payload.get("issue") or {}
+            comment_body = str((payload.get("comment") or {}).get("body") or "")
+            if action != "created" or "pull_request" not in issue or not _REVIEW_TRIGGER_RE.search(comment_body):
+                return {"ok": True, "ignored": x_github_event}
+            return await _run_pr_review(
+                event_name="issue_comment",
+                repo=payload.get("repository") or {},
+                pr_number=int(issue.get("number") or 0),
+                head_sha="",
+                installation_id=int((payload.get("installation") or {}).get("id") or 0),
+            )
 
         return {"ok": True, "ignored": x_github_event}
 

@@ -7,7 +7,7 @@ import html
 BACKEND_ORIGIN = "https://mcp.arunkhatua.me"
 INSTALL_URL = "https://github.com/apps/pr-guard-ai-by-arun-llc/installations/new"
 REPO_URL = "https://github.com/Arun-LLC/pr-guard-ai"
-SUPPORT_EMAIL = "khatua462@gmail.com"
+SUPPORT_EMAIL = "support@arunkhatua.me"
 
 _BASE_CSS = """
 :root {
@@ -478,19 +478,19 @@ def render_home_page(*, configured: bool) -> str:
       </div>
     </section>
 
-    <h2 class="section-title">How PR Guard AI Works</h2>
+    <h2 class="section-title">Why Developers Switch to PR Guard AI</h2>
     <section class="grid-3">
       <div class="glass-card" style="--d:2;">
-        <h2>1. Secret &amp; Vulnerability Scan</h2>
-        <p>Flags AWS, GitHub, OpenAI, Anthropic, Hugging Face, Slack, and private keys plus unsafe sinks (<code>eval</code>, <code>exec</code>, <code>shell=True</code>, SQL concatenation) on every PR diff.</p>
+        <h2>1. 1-Click Auto-Fix Suggestions</h2>
+        <p>Posts inline GitHub PR review <code>suggestion</code> patches (<code>shell=False</code>, <code>yaml.safe_load</code>, <code>verify=True</code>, <code>except Exception:</code>) and exact Check Run line annotations—click <strong>Commit suggestion</strong> to fix in 1 click.</p>
       </div>
       <div class="glass-card" style="--d:3;">
-        <h2>2. AI Diff Review (Pro &amp; Team)</h2>
-        <p>Combines deterministic static rules with concise AI review guidance—falling back cleanly offline when no LLM key is configured.</p>
+        <h2>2. Zero-Latency Secret &amp; Security Guard</h2>
+        <p>Blocks 10+ credential types (AWS, GitHub, Stripe, OpenAI, Google, DB URIs) and injection sinks (<code>eval</code>, SQL concat, GitHub Actions script injection, XSS) in milliseconds with zero LLM hallucinations.</p>
       </div>
       <div class="glass-card" style="--d:4;">
-        <h2>3. GitHub Marketplace Billing</h2>
-        <p>Validates <code>X-Hub-Signature-256</code> webhooks, syncs <code>marketplace_purchase</code> events (<code>purchased</code>, <code>changed</code>, <code>cancelled</code>), and enforces per-plan monthly quotas.</p>
+        <h2>3. Signal Over Noise + <code>.prguard.yml</code></h2>
+        <p>Replaces walls of generic AI fluff with a crisp blast-radius table, custom <code>.prguard.yml</code> ignore/rule controls, and on-demand <code>/review</code> comment triggers.</p>
       </div>
     </section>
 
@@ -501,7 +501,7 @@ def render_home_page(*, configured: bool) -> str:
         <div class="price">$0 <span style="font-size:14px;color:var(--muted);font-weight:500;">/ month</span></div>
         <ul>
           <li>50 PR scans / month</li>
-          <li>Secret leak &amp; static bug checks</li>
+          <li>1-click inline fixes &amp; Check Run annotations</li>
           <li>Public &amp; private repositories</li>
         </ul>
       </div>
@@ -511,8 +511,8 @@ def render_home_page(*, configured: bool) -> str:
         <div class="price">$19 <span style="font-size:14px;color:var(--muted);font-weight:500;">/ month</span></div>
         <ul>
           <li>500 PR reviews / month</li>
-          <li>AI diff summary + inline hints</li>
-          <li>Check Run annotations</li>
+          <li>Staff-grade AI bug &amp; edge-case review</li>
+          <li>Custom <code>.prguard.yml</code> + <code>/review</code> triggers</li>
         </ul>
       </div>
       <div class="glass-card" style="--d:4;">
@@ -520,7 +520,7 @@ def render_home_page(*, configured: bool) -> str:
         <div class="price">$12 <span style="font-size:14px;color:var(--muted);font-weight:500;">/ user / mo</span></div>
         <ul>
           <li>2,500 base + 500/seat PR reviews / mo</li>
-          <li>Organization-wide protection</li>
+          <li>Organization-wide security enforcement</li>
           <li>Priority email support</li>
         </ul>
       </div>
