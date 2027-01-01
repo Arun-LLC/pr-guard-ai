@@ -15,6 +15,7 @@ from fastapi.testclient import TestClient
 from pr_guard.analyzer import (
     REPORT_MARKER,
     PrGuardConfig,
+    ReviewReport,
     build_check_annotations,
     build_inline_comments,
     build_mermaid_diagram,
@@ -135,6 +136,8 @@ def test_pull_request_end_to_end_with_ai_and_quota(tmp_path: Path) -> None:
         if request.url.path == "/repos/acme/demo/pulls/5":
             return httpx.Response(200, text="+++ b/main.py\n+subprocess.run(cmd, shell=True)\n")
         if request.url.path == "/repos/acme/demo/issues/5/comments":
+            if request.method == "GET":
+                return httpx.Response(200, json=[])
             body = json.loads(request.content)
             posted_comments.append(body)
             return httpx.Response(201, json={"id": 1})
@@ -596,34 +599,42 @@ def test_demo_scan_endpoint_and_size_guard(tmp_path: Path) -> None:
 
 
 def test_polyglot_rules_signals_and_mermaid() -> None:
+    padding_lines = "\n".join(f"+val_{i} = {i}" for i in range(12))
     diff = (
         "diff --git a/web/exec.js b/web/exec.js\n"
         "+++ b/web/exec.js\n"
-        "@@ -1,0 +5,3 @@\n"
+        "@@ -1,0 +5,15 @@\n"
         '+const endpoint = "http://payments.internal/hook";\n'
         '+child_process.exec("ls " + dir);\n'
         "+const fn = new Function('a', body);\n"
+        f"{padding_lines}\n"
         "diff --git a/cmd/run.go b/cmd/run.go\n"
         "+++ b/cmd/run.go\n"
         "@@ -1,0 +8,2 @@\n"
         '+cmd := exec.Command("sh", "-c", userInput)\n'
         '+token := "SG.' + "A" * 22 + "." + "B" * 43 + '"\n'
     )
-    scan = scan_unified_diff_with_stats(diff)
-    assert scan.conclusion == "action_required"
-    assert any(f.suggestion and "https://" in f.suggestion for f in scan.findings)
-    assert len(scan.findings) >= 5
+    findings, stats = scan_unified_diff_with_stats(diff)
+    assert any(f.severity == "critical" for f in findings)
+    assert any(f.suggestion and "https://" in f.suggestion for f in findings)
+    assert len(findings) >= 5
 
-    signals = detect_pr_signals(scan.stats)
+    signals = detect_pr_signals(stats)
     assert signals.size_label == "XS"
-    assert signals.has_code_changes is True
-    assert signals.has_test_changes is False
+    assert signals.missing_tests is True
 
-    diagram = build_mermaid_diagram(scan.stats)
+    report = ReviewReport(
+        findings=findings,
+        ai_summary=None,
+        conclusion="action_required",
+        stats=stats,
+        signals=signals,
+    )
+    diagram = build_mermaid_diagram(report)
     assert "flowchart LR" in diagram
-    report = format_review_markdown(scan, "Review complete", plan="free", signals=signals)
-    assert REPORT_MARKER in report
-    assert "mermaid" in report
+    markdown = format_review_markdown(report, "free", 1, 50)
+    assert REPORT_MARKER in markdown
+    assert "mermaid" in markdown
 
 
 def test_comment_upsert_commands_and_check_rerun(tmp_path: Path) -> None:
@@ -688,11 +699,11 @@ def test_comment_upsert_commands_and_check_rerun(tmp_path: Path) -> None:
             headers={"X-GitHub-Event": "issue_comment", "X-Hub-Signature-256": _sign(body, secret)},
         )
         assert resp.status_code == 200
-        assert resp.json()["command"] == cmd
+        assert resp.json()["mode"] == cmd.lstrip("/")
 
     assert len(patched_comments) == 2
-    assert "Security Audit" in patched_comments[0]["body"]
-    assert "PR Summary" in patched_comments[1]["body"]
+    assert "Focused Security Audit" in patched_comments[0]["body"]
+    assert "Walkthrough & Blast Radius" in patched_comments[1]["body"]
 
     help_body = json.dumps(
         {
@@ -709,7 +720,7 @@ def test_comment_upsert_commands_and_check_rerun(tmp_path: Path) -> None:
         headers={"X-GitHub-Event": "issue_comment", "X-Hub-Signature-256": _sign(help_body, secret)},
     )
     assert r_help.status_code == 200
-    assert r_help.json()["command"] == "/help"
+    assert r_help.json()["mode"] == "help"
     assert len(posted_comments) == 1
 
     rerun_body = json.dumps(
@@ -734,8 +745,9 @@ def test_installation_deleted_purges_account(tmp_path: Path) -> None:
     secret = "wh-secret"
     db_path = tmp_path / "db.sqlite"
     store = BillingStore(str(db_path))
-    store.consume_quota(777, "free", 50)
-    assert store.get_usage_count(777) == 1
+    ok, _ = store.consume_quota(777, "acme")
+    assert ok is True
+    assert store.get_subscription(777).used_this_month == 1
 
     cfg = Settings(
         github_app_id="555",
@@ -759,8 +771,8 @@ def test_installation_deleted_purges_account(tmp_path: Path) -> None:
         headers={"X-GitHub-Event": "installation", "X-Hub-Signature-256": _sign(payload, secret)},
     )
     assert resp.status_code == 200
-    assert resp.json()["status"] == "purged"
-    assert store.get_usage_count(777) == 0
+    assert resp.json()["action"] == "deleted"
+    assert store.get_subscription(777).used_this_month == 0
 
 
 

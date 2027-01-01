@@ -642,7 +642,7 @@ def format_review_markdown(report: ReviewReport, plan_slug: str, used: int, limi
 def format_security_markdown(report: ReviewReport) -> str:
     """Render a focused security-only report for `/security` triggers."""
     sec = [f for f in report.findings if f.severity == "critical" or f.category in {"secret", "security"}]
-    lines = ["### PR Guard AI — Focused Security Audit", ""]
+    lines = [REPORT_MARKER, "### PR Guard AI — Focused Security Audit", ""]
     if not sec:
         lines.append("- No exposed secrets or security sinks found in added diff lines.")
     else:
@@ -656,6 +656,7 @@ def format_security_markdown(report: ReviewReport) -> str:
 def format_summary_markdown(report: ReviewReport) -> str:
     """Render a concise PR walkthrough & Mermaid impact graph for `/summary` triggers."""
     lines = [
+        REPORT_MARKER,
         "### PR Guard AI — Walkthrough & Blast Radius",
         "",
         (

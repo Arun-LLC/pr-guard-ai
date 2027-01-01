@@ -879,18 +879,24 @@ custom_instructions: "Prioritize auth checks and SQL injection safety."</pre>
           const findings = data.findings || [];
           const sig = data.signals || null;
           const isCrit = data.conclusion === 'action_required';
-          const sizeTag = sig && sig.size_label ? ' · Size ' + sig.size_label : '';
+          const sizeTag = sig && sig.size_label ? ' · Size ' + sig.size_label + ' (~' + (sig.est_minutes || 1) + 'm)' : '';
           verdictEl.textContent = isCrit
             ? 'action_required · ' + findings.length + ' findings' + sizeTag
             : (findings.length ? 'warning · ' + findings.length + ' findings' + sizeTag : 'success · 0 issues' + sizeTag);
           verdictEl.style.borderColor = isCrit ? 'rgba(251,113,133,0.6)' : 'rgba(100,226,203,0.4)';
           verdictEl.style.color = isCrit ? '#fda4af' : '#64e2cb';
 
-          if (sig && sig.has_code_changes && !sig.has_test_changes) {{
+          if (sig && sig.missing_tests) {{
             const cov = document.createElement('div');
             cov.className = 'finding-item';
-            cov.textContent = 'Test Coverage Guard: code changed across ' + (sig.languages || []).join(', ') + ' without matching test updates.';
+            cov.textContent = 'Test Coverage Guard: production code changed without matching test file updates.';
             resultsEl.appendChild(cov);
+          }}
+          if (sig && sig.sensitive_files && sig.sensitive_files.length) {{
+            const ops = document.createElement('div');
+            ops.className = 'finding-item';
+            ops.textContent = 'Sensitive Ops/Config Modified: ' + sig.sensitive_files.join(', ');
+            resultsEl.appendChild(ops);
           }}
 
           if (!findings.length) {{
