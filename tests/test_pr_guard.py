@@ -777,6 +777,136 @@ def test_installation_deleted_purges_account(tmp_path: Path) -> None:
     assert store.get_subscription(777).used_this_month == 0
 
 
+def test_deterministic_ast_engine_diff_blocks_and_symbols(tmp_path: Path) -> None:
+    diff = (
+        "diff --git a/service/orders.py b/service/orders.py\n"
+        "+++ b/service/orders.py\n"
+        "@@ -1,0 +1,14 @@\n"
+        "+async def get_order(cursor, order_id: str, role: str):\n"
+        '+    q = f"SELECT * FROM orders WHERE id = {order_id}"\n'
+        "+    cursor.execute(q)\n"
+        "+    time.sleep(1)\n"
+        '+    if role == "admin":\n'
+        '+        return {"a": 1, "a": 2}\n'
+        '+    elif role == "admin":\n'
+        "+        return None\n"
+        "+    try:\n"
+        "+        return 42\n"
+        "+        dead_var = 99\n"
+        "+    except Exception:\n"
+        "+        pass\n"
+    )
+    findings, stats = scan_unified_diff_with_stats(diff)
+    titles = {f.title for f in findings}
+    assert "AST taint flow into dangerous sink" in titles
+    assert "Blocking I/O inside async function" in titles
+    assert "Duplicate dictionary key" in titles
+    assert "Duplicate conditional branch" in titles
+    assert "Unreachable code after terminal statement" in titles
+    assert "Silent exception handler swallows errors" in titles
+    assert "get_order()" in stats.file_symbols["service/orders.py"]
+
+    report = ReviewReport(
+        findings=findings,
+        ai_summary=None,
+        conclusion="success",
+        stats=stats,
+        signals=detect_pr_signals(stats),
+    )
+    diagram = build_mermaid_diagram(report)
+    assert "get_order()" in diagram
+    md = format_review_markdown(report, "free", 1, 50)
+    assert "AST symbol blast-radius" in md
+
+    cfg = Settings(
+        github_app_id="",
+        github_private_key="",
+        github_webhook_secret="sec",
+        database_path=str(tmp_path / "db.sqlite"),
+        llm_api_key="",
+        llm_base_url="https://api.openai.com/v1",
+        llm_model="gpt-4o-mini",
+    )
+    client = TestClient(create_app(cfg))
+    resp = client.post("/api/demo-scan", json={"diff": diff})
+    assert resp.status_code == 200
+    data = resp.json()
+    assert "get_order()" in data["signals"]["changed_symbols"]["service/orders.py"]
+
+
+def test_webhook_full_source_ast_ignores_untouched_lines(tmp_path: Path) -> None:
+    secret = "wh-secret"
+    posted_checks: list[dict] = []
+    full_source = (
+        "def old_legacy():\n"
+        "    return 1\n"
+        "    legacy_dead = 2\n\n"
+        "def safe_query(cursor, uid):\n"
+        "    q = f'SELECT * FROM t WHERE id={uid}'\n"
+        "    cursor.execute(q)\n"
+    )
+
+    def gh_handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/app/installations/41/access_tokens":
+            return httpx.Response(201, json={"token": "inst-tok"})
+        if request.url.path == "/repos/acme/ast/pulls/3":
+            return httpx.Response(
+                200,
+                text=(
+                    "diff --git a/db/queries.py b/db/queries.py\n"
+                    "+++ b/db/queries.py\n"
+                    "@@ -5,1 +6,2 @@\n"
+                    "+    q = f'SELECT * FROM t WHERE id={uid}'\n"
+                    "+    cursor.execute(q)\n"
+                ),
+            )
+        if request.url.path == "/repos/acme/ast/contents/db/queries.py":
+            return httpx.Response(200, text=full_source)
+        if request.url.path == "/repos/acme/ast/contents/.prguard.yml":
+            return httpx.Response(404)
+        if request.url.path == "/repos/acme/ast/issues/3/comments":
+            if request.method == "GET":
+                return httpx.Response(200, json=[])
+            return httpx.Response(201, json={"id": 50})
+        if request.url.path == "/repos/acme/ast/pulls/3/reviews":
+            return httpx.Response(201, json={"id": 51})
+        if request.url.path == "/repos/acme/ast/check-runs":
+            posted_checks.append(json.loads(request.content))
+            return httpx.Response(201, json={"id": 52})
+        return httpx.Response(404)
+
+    cfg = Settings(
+        github_app_id="555",
+        github_private_key=_generate_test_rsa_pem(),
+        github_webhook_secret=secret,
+        database_path=str(tmp_path / "db.sqlite"),
+        llm_api_key="",
+        llm_base_url="https://api.openai.com/v1",
+        llm_model="gpt-4o-mini",
+    )
+    client = TestClient(create_app(cfg, github_transport=httpx.MockTransport(gh_handler)))
+    pr_payload = json.dumps(
+        {
+            "action": "opened",
+            "installation": {"id": 41},
+            "repository": {"full_name": "acme/ast", "owner": {"id": 888, "login": "acme"}},
+            "pull_request": {"number": 3, "head": {"sha": "sha-ast-1"}},
+        }
+    ).encode("utf-8")
+    resp = client.post(
+        "/webhook",
+        content=pr_payload,
+        headers={"X-GitHub-Event": "pull_request", "X-Hub-Signature-256": _sign(pr_payload, secret)},
+    )
+    assert resp.status_code == 200
+    assert resp.json()["findings"] == 1
+    ann = posted_checks[0]["output"]["annotations"]
+    assert len(ann) == 1
+    assert ann[0]["title"] == "AST taint flow into dangerous sink"
+    assert ann[0]["start_line"] == 7
+
+
+
 
 
 

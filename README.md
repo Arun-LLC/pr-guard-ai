@@ -14,17 +14,18 @@ Zero GitHub Actions YAML required. **[Install Free in 1 Click →](https://githu
 
 | Capability | PR Guard AI | Generic AI / CodeRabbit |
 | --- | --- | --- |
+| **No-Key Deterministic AST Engine (6 Rules)** | Built-in Python `ast` taint tracking, async blocking-call detection, dead code, duplicate `elif`/dict keys & silent error catches in `<50ms` | Requires slow ~3-min LLM pipeline |
 | **1-Click `Commit suggestion` Auto-Fixes** | Built-in inline patches (`shell=False`, `yaml.safe_load`, `verify=True`, `except Exception:`, `sha256`, `https://`) | Mostly prose suggestions |
 | **Deterministic Secret Gate (15 Types)** | Sub-second regex + placeholder filtering sets Check Run `action_required` | Slow / prone to LLM false negatives |
 | **Multi-Language & IaC Rules (21 Rules)** | Catches Python, JS/TS (`child_process.exec`, `new Function`), Go (`exec.Command`), GitHub Actions, and Dockerfile (`USER root`, `chmod 777`, `curl \| sh`) risks | Requires heavy cloud indexing |
-| **Zero-Spam Upsert + Mermaid Graph** | Updates one PR report comment in place with a Mermaid blast-radius diagram, PR size badge, and test-coverage guard | Appends verbose multi-comment noise per push |
+| **Symbol Blast Radius + Zero-Spam Upsert** | Updates one PR report comment in place with a function/class Mermaid blast-radius diagram, PR size badge, and test-coverage guard | Appends verbose multi-comment noise per push |
 | **Code Privacy** | Strict in-memory diff scanning, zero code retention, never trains models | External multi-step indexing |
 | **Slash Commands & `.prguard.yml`** | Native `/review`, `/security`, `/summary`, `/help`, Check Run re-runs, ignore globs & rule toggles | Complex web dashboards |
-| **Free Tier** | **50 PR scans / month** free forever | Limited trial |
+| **Free Tier** | **50 PR scans / month** free forever (all 42 static & AST rules) | Limited trial |
 
 ---
 
-## What PR Guard AI Catches Automatically (36 Built-In Rules)
+## What PR Guard AI Catches Automatically (42 Built-In Rules)
 
 ### Critical Secret Leak Rules — 15 Detectors (Marks Check Run `action_required`)
 - AWS Access Keys (`AKIA...`, `ASIA...`) & Private Key Headers (`-----BEGIN ... PRIVATE KEY-----`)
@@ -33,6 +34,14 @@ Zero GitHub Actions YAML required. **[Install Free in 1 Click →](https://githu
 - Stripe Live Keys (`sk_live_...`, `rk_live_...`), SendGrid (`SG....`), Twilio (`SK...`), npm (`npm_...`), PyPI (`pypi-...`)
 - Google API Keys (`AIza...`), Hugging Face (`hf_...`), Slack (`xox...`)
 - Database Connection URIs with embedded passwords & hardcoded `SECRET_KEY` / `JWT_SECRET` / JWT tokens (`eyJ...`)
+
+### Deterministic Python AST Rules — 6 Structural Detectors (No LLM Key Needed)
+- **AST Taint Flow into Dangerous Sinks**: catches `q = f"..."` or concatenated strings passed into `.execute()`, `os.system()`, or `subprocess.*()` across lines
+- **Blocking I/O Inside `async def`**: flags `time.sleep()`, `requests.*()`, `urlopen()`, and `subprocess.*()` inside asyncio coroutines
+- **Silent Exception Swallowing**: catches multi-line `except Exception: pass` handlers suppressing errors silently
+- **Unreachable Code**: detects dead statements after `return`, `raise`, `break`, or `continue`
+- **Duplicate `if` / `elif` Condition**: flags copy-pasted branch predicates that can never execute
+- **Duplicate Dictionary Key**: flags literal keys silently overwriting earlier entries
 
 ### Multi-Language Security, IaC & Reliability — 21 Rules (with 1-Click Suggestions)
 - `subprocess.*(..., shell=True)` → auto-suggests `shell=False`

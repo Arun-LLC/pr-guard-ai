@@ -1,9 +1,11 @@
-"""Multi-language secret/security/bug scanner, 1-click suggestions, Mermaid diagrams, and AI diff reviewer."""
+"""Multi-language secret/security/bug scanner, deterministic Python AST engine, 1-click fixes, and Mermaid graphs."""
 
 from __future__ import annotations
 
+import ast
 import fnmatch
 import re
+import textwrap
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -249,6 +251,7 @@ class DiffStats:
     additions: int = 0
     deletions: int = 0
     file_changes: dict[str, tuple[int, int]] = field(default_factory=dict)
+    file_symbols: dict[str, tuple[str, ...]] = field(default_factory=dict)
 
 
 @dataclass(frozen=True)
@@ -340,40 +343,355 @@ def _is_ignored(file_path: str, patterns: tuple[str, ...]) -> bool:
     return any(fnmatch.fnmatch(file_path, pat) for pat in patterns)
 
 
+def _is_string_formatted_expr(node: ast.AST) -> bool:
+    """Return True when an AST expression builds a string via f-string, +, %, or .format."""
+    if isinstance(node, ast.JoinedStr):
+        return True
+    if isinstance(node, ast.BinOp) and isinstance(node.op, (ast.Add, ast.Mod)):
+        left_str = isinstance(node.left, ast.Constant) and isinstance(node.left.value, str)
+        right_str = isinstance(node.right, ast.Constant) and isinstance(node.right.value, str)
+        return left_str or right_str or isinstance(node.left, ast.JoinedStr)
+    if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute):
+        if node.func.attr == "format":
+            val = node.func.value
+            return isinstance(val, ast.Constant) and isinstance(val.value, str)
+    return False
+
+
+def _call_dotted_name(node: ast.AST) -> str:
+    parts: list[str] = []
+    cur = node
+    while isinstance(cur, ast.Attribute):
+        parts.append(cur.attr)
+        cur = cur.value
+    if isinstance(cur, ast.Name):
+        parts.append(cur.id)
+    return ".".join(reversed(parts))
+
+
+def _taint_sink_kind(call: ast.Call) -> str | None:
+    if isinstance(call.func, ast.Attribute):
+        if call.func.attr in {"execute", "executemany"}:
+            return "SQL"
+        dotted = _call_dotted_name(call.func)
+        if dotted == "os.system" or dotted.startswith("subprocess."):
+            return "command"
+    elif isinstance(call.func, ast.Name) and call.func.id in {"eval", "exec"}:
+        return "code"
+    return None
+
+
+def _is_blocking_in_async(dotted_call: str) -> bool:
+    if dotted_call in {"time.sleep", "urllib.request.urlopen"}:
+        return True
+    if dotted_call.startswith("requests.") and dotted_call.split(".", 1)[1] in {
+        "get",
+        "post",
+        "put",
+        "delete",
+        "patch",
+        "head",
+        "request",
+    }:
+        return True
+    return dotted_call.startswith("subprocess.") and dotted_call.split(".", 1)[1] in {
+        "run",
+        "call",
+        "check_call",
+        "check_output",
+        "Popen",
+    }
+
+
+def _analyze_python_ast_tree(
+    file_path: str,
+    tree: ast.Module,
+    line_lookup: list[int],
+    source_lines: list[str],
+    added_lines: set[int],
+    disable_rules: tuple[str, ...],
+) -> tuple[list[Finding], list[str]]:
+    """Run deterministic AST rules and symbol extraction on a parsed Python AST."""
+    findings: list[Finding] = []
+    symbols: list[str] = []
+
+    def _real_line(ast_lineno: int) -> int:
+        idx = ast_lineno - 1
+        if 0 <= idx < len(line_lookup):
+            return line_lookup[idx]
+        return ast_lineno
+
+    def _preview(ast_lineno: int) -> str:
+        idx = ast_lineno - 1
+        if 0 <= idx < len(source_lines):
+            return source_lines[idx].strip()[:120]
+        return ""
+
+    def _emit(
+        ast_lineno: int,
+        title: str,
+        recommendation: str,
+        *,
+        category: str = "bug",
+        severity: str = "warning",
+    ) -> None:
+        if title.lower() in disable_rules:
+            return
+        real_line = _real_line(ast_lineno)
+        if added_lines and real_line not in added_lines:
+            return
+        findings.append(
+            Finding(
+                severity=severity,
+                file=file_path,
+                line=real_line,
+                line_preview=_preview(ast_lineno),
+                title=title,
+                recommendation=recommendation,
+                category=category,
+            )
+        )
+
+    def _check_stmt_block(stmts: list[ast.stmt]) -> None:
+        terminated = False
+        for stmt in stmts:
+            if terminated:
+                _emit(
+                    stmt.lineno,
+                    "Unreachable code after terminal statement",
+                    "Remove dead code after return/raise/break/continue or fix control flow.",
+                    category="bug",
+                )
+                break
+            if isinstance(stmt, (ast.Return, ast.Raise, ast.Break, ast.Continue)):
+                terminated = True
+
+    def _scan_scope(stmts: list[ast.stmt], *, in_async: bool) -> None:
+        tainted_vars: set[str] = set()
+
+        def _visit_expr_nodes(root: ast.AST) -> None:
+            for sub in ast.walk(root):
+                if isinstance(sub, ast.Call):
+                    sink = _taint_sink_kind(sub)
+                    if sink and sub.args:
+                        arg0 = sub.args[0]
+                        if isinstance(arg0, ast.Name) and arg0.id in tainted_vars:
+                            _emit(
+                                sub.lineno,
+                                "AST taint flow into dangerous sink",
+                                f"Dynamic string variable `{arg0.id}` flows into {sink} sink; parameterize or sanitize inputs.",
+                                category="security",
+                            )
+                    if in_async:
+                        dotted = _call_dotted_name(sub.func)
+                        if _is_blocking_in_async(dotted):
+                            _emit(
+                                sub.lineno,
+                                "Blocking I/O inside async function",
+                                f"`{dotted}()` blocks the asyncio event loop; use an async client or asyncio.to_thread().",
+                                category="reliability",
+                            )
+                elif isinstance(sub, ast.Dict):
+                    seen_keys: set[tuple[type[Any], Any]] = set()
+                    for key_node in sub.keys:
+                        if isinstance(key_node, ast.Constant):
+                            sig = (type(key_node.value), key_node.value)
+                            if sig in seen_keys:
+                                _emit(
+                                    key_node.lineno,
+                                    "Duplicate dictionary key",
+                                    f"Duplicate key {key_node.value!r} silently overwrites earlier entry.",
+                                    category="bug",
+                                )
+                            seen_keys.add(sig)
+
+        def _walk_stmt_list(block: list[ast.stmt]) -> None:
+            _check_stmt_block(block)
+            for stmt in block:
+                if isinstance(stmt, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+                    start = _real_line(stmt.lineno)
+                    end = _real_line(stmt.end_lineno or stmt.lineno)
+                    if not added_lines or any(start <= ln <= end for ln in added_lines):
+                        prefix = "cls" if isinstance(stmt, ast.ClassDef) else "fn"
+                        label = f"{prefix}:{stmt.name}" if isinstance(stmt, ast.ClassDef) else f"{stmt.name}()"
+                        if label not in symbols and len(symbols) < 6:
+                            symbols.append(label)
+                    if isinstance(stmt, ast.ClassDef):
+                        _walk_stmt_list(stmt.body)
+                    else:
+                        _scan_scope(stmt.body, in_async=isinstance(stmt, ast.AsyncFunctionDef))
+                    continue
+
+                if isinstance(stmt, ast.Assign):
+                    if _is_string_formatted_expr(stmt.value):
+                        for target in stmt.targets:
+                            if isinstance(target, ast.Name):
+                                tainted_vars.add(target.id)
+                    else:
+                        for target in stmt.targets:
+                            if isinstance(target, ast.Name):
+                                tainted_vars.discard(target.id)
+                    _visit_expr_nodes(stmt.value)
+                elif isinstance(stmt, ast.AugAssign) and isinstance(stmt.target, ast.Name):
+                    if _is_string_formatted_expr(stmt.value):
+                        tainted_vars.add(stmt.target.id)
+                    _visit_expr_nodes(stmt.value)
+                elif isinstance(stmt, ast.AnnAssign) and stmt.value is not None:
+                    if isinstance(stmt.target, ast.Name):
+                        if _is_string_formatted_expr(stmt.value):
+                            tainted_vars.add(stmt.target.id)
+                        else:
+                            tainted_vars.discard(stmt.target.id)
+                    _visit_expr_nodes(stmt.value)
+                else:
+                    _visit_expr_nodes(stmt)
+
+                if isinstance(stmt, ast.If):
+                    seen_conds = {ast.dump(stmt.test, annotate_fields=False)}
+                    _walk_stmt_list(stmt.body)
+                    cur_else = stmt.orelse
+                    while len(cur_else) == 1 and isinstance(cur_else[0], ast.If):
+                        elif_node = cur_else[0]
+                        cond_dump = ast.dump(elif_node.test, annotate_fields=False)
+                        if cond_dump in seen_conds:
+                            _emit(
+                                elif_node.lineno,
+                                "Duplicate conditional branch",
+                                "This elif condition matches an earlier branch and can never execute.",
+                                category="bug",
+                            )
+                        seen_conds.add(cond_dump)
+                        _walk_stmt_list(elif_node.body)
+                        cur_else = elif_node.orelse
+                    if cur_else:
+                        _walk_stmt_list(cur_else)
+                elif isinstance(stmt, (ast.For, ast.AsyncFor, ast.While)):
+                    _walk_stmt_list(stmt.body)
+                    if stmt.orelse:
+                        _walk_stmt_list(stmt.orelse)
+                elif isinstance(stmt, (ast.With, ast.AsyncWith)):
+                    _walk_stmt_list(stmt.body)
+                elif isinstance(stmt, ast.Try):
+                    _walk_stmt_list(stmt.body)
+                    for handler in stmt.handlers:
+                        all_noop = bool(handler.body) and all(
+                            isinstance(s, ast.Pass)
+                            or (isinstance(s, ast.Expr) and isinstance(s.value, ast.Constant))
+                            for s in handler.body
+                        )
+                        if all_noop and handler.type is not None:
+                            _emit(
+                                handler.lineno,
+                                "Silent exception handler swallows errors",
+                                "Log, handle, or re-raise exceptions instead of silently suppressing them.",
+                                category="reliability",
+                            )
+                        _walk_stmt_list(handler.body)
+                    if stmt.orelse:
+                        _walk_stmt_list(stmt.orelse)
+                    if stmt.finalbody:
+                        _walk_stmt_list(stmt.finalbody)
+
+        _walk_stmt_list(stmts)
+
+    _scan_scope(tree.body, in_async=False)
+    return findings, symbols
+
+
+def _analyze_python_source(
+    file_path: str,
+    source_text: str,
+    added_lines: set[int],
+    *,
+    disable_rules: tuple[str, ...] = (),
+) -> tuple[list[Finding], list[str]]:
+    try:
+        tree = ast.parse(source_text)
+    except SyntaxError:
+        return [], []
+    lines = source_text.splitlines()
+    lookup = list(range(1, len(lines) + 1))
+    return _analyze_python_ast_tree(file_path, tree, lookup, lines, added_lines, disable_rules)
+
+
+def _analyze_python_diff_blocks(
+    file_path: str,
+    blocks: list[list[tuple[int, str]]],
+    *,
+    disable_rules: tuple[str, ...] = (),
+) -> tuple[list[Finding], list[str]]:
+    all_findings: list[Finding] = []
+    all_symbols: list[str] = []
+    for block in blocks:
+        if not block:
+            continue
+        raw = "\n".join(line for _, line in block)
+        dedented = textwrap.dedent(raw)
+        try:
+            tree = ast.parse(dedented)
+        except SyntaxError:
+            continue
+        lookup = [ln for ln, _ in block]
+        added_set = set(lookup)
+        findings, syms = _analyze_python_ast_tree(
+            file_path,
+            tree,
+            lookup,
+            dedented.splitlines(),
+            added_set,
+            disable_rules,
+        )
+        all_findings.extend(findings)
+        for sym in syms:
+            if sym not in all_symbols and len(all_symbols) < 6:
+                all_symbols.append(sym)
+    return all_findings, all_symbols
+
+
 def scan_unified_diff_with_stats(
     diff_text: str,
     *,
     config: PrGuardConfig | None = None,
+    full_sources: dict[str, str] | None = None,
 ) -> tuple[list[Finding], DiffStats]:
-    """Scan added lines in a unified diff, tracking exact line numbers, 1-click suggestions, and PR stats."""
+    """Scan added lines in a unified diff, tracking line numbers, 1-click fixes, AST bugs, and symbols."""
     cfg = config or PrGuardConfig()
     findings: list[Finding] = []
     file_counts: dict[str, list[int]] = {}
+    py_added_lines: dict[str, set[int]] = {}
+    py_blocks: dict[str, list[list[tuple[int, str]]]] = {}
     current_file = "<unknown>"
     new_line = 0
     total_add = 0
     total_del = 0
+    in_py_block = False
 
     for raw_line in diff_text.splitlines():
         if raw_line.startswith("+++ b/"):
             current_file = raw_line[6:].strip()
             file_counts.setdefault(current_file, [0, 0])
+            in_py_block = False
             continue
         if raw_line.startswith(("--- ", "diff --git ")):
+            in_py_block = False
             continue
         hunk_match = _HUNK_RE.match(raw_line)
         if hunk_match:
             new_line = int(hunk_match.group(1))
+            in_py_block = False
             continue
 
         if raw_line.startswith("-"):
             total_del += 1
             file_counts.setdefault(current_file, [0, 0])[1] += 1
+            in_py_block = False
             continue
         if raw_line.startswith(" "):
             new_line += 1
+            in_py_block = False
             continue
         if not raw_line.startswith("+"):
+            in_py_block = False
             continue
 
         line_no = new_line if new_line > 0 else 1
@@ -382,9 +700,18 @@ def scan_unified_diff_with_stats(
         file_counts.setdefault(current_file, [0, 0])[0] += 1
 
         if _is_ignored(current_file, cfg.ignore_paths):
+            in_py_block = False
             continue
 
         added = raw_line[1:]
+        if current_file.endswith(".py"):
+            py_added_lines.setdefault(current_file, set()).add(line_no)
+            blocks = py_blocks.setdefault(current_file, [])
+            if not in_py_block or not blocks:
+                blocks.append([])
+                in_py_block = True
+            blocks[-1].append((line_no, added))
+
         if not added.strip():
             continue
 
@@ -426,13 +753,42 @@ def scan_unified_diff_with_stats(
                     )
                 )
 
+    file_symbols: dict[str, tuple[str, ...]] = {}
+    sources_map = full_sources or {}
+    for py_file, added_set in py_added_lines.items():
+        if py_file in sources_map:
+            ast_findings, syms = _analyze_python_source(
+                py_file,
+                sources_map[py_file],
+                added_set,
+                disable_rules=cfg.disable_rules,
+            )
+        else:
+            ast_findings, syms = _analyze_python_diff_blocks(
+                py_file,
+                py_blocks.get(py_file, []),
+                disable_rules=cfg.disable_rules,
+            )
+        findings.extend(ast_findings)
+        if syms:
+            file_symbols[py_file] = tuple(syms)
+
+    deduped: list[Finding] = []
+    seen_keys: set[tuple[str, int | None, str]] = set()
+    for item in findings:
+        key = (item.file, item.line, item.title)
+        if key not in seen_keys:
+            seen_keys.add(key)
+            deduped.append(item)
+
     stats = DiffStats(
         files_changed=len(file_counts),
         additions=total_add,
         deletions=total_del,
         file_changes={k: (v[0], v[1]) for k, v in file_counts.items()},
+        file_symbols=file_symbols,
     )
-    return findings, stats
+    return deduped, stats
 
 
 def scan_unified_diff(diff_text: str) -> list[Finding]:
@@ -494,11 +850,12 @@ async def analyze_pull_request(
     llm_base_url: str = "https://api.openai.com/v1",
     llm_model: str = "gpt-4o-mini",
     config: PrGuardConfig | None = None,
+    full_sources: dict[str, str] | None = None,
     transport: httpx.AsyncBaseTransport | None = None,
 ) -> ReviewReport:
-    """Run static secret/bug detection, line/suggestion mapping, signals, and optional AI diff review."""
+    """Run static/AST secret & bug detection, line/suggestion mapping, signals, and optional AI review."""
     cfg = config or PrGuardConfig()
-    findings, stats = scan_unified_diff_with_stats(diff_text, config=cfg)
+    findings, stats = scan_unified_diff_with_stats(diff_text, config=cfg, full_sources=full_sources)
     signals = detect_pr_signals(stats)
     ai_allowed = enable_ai if cfg.enable_ai is None else (enable_ai and cfg.enable_ai)
     ai_summary: str | None = None
@@ -562,19 +919,27 @@ def build_check_annotations(findings: list[Finding], *, limit: int = 50) -> list
 
 
 def build_mermaid_diagram(report: ReviewReport) -> str:
-    """Build a deterministic Mermaid blast-radius diagram of changed files."""
+    """Build a deterministic Mermaid blast-radius diagram of changed files and AST symbols."""
     if not report.stats.file_changes:
         return ""
     lines = ["```mermaid", "flowchart LR", '  PR["Pull Request Diff"]']
+    verdict = "Blocked: Secret Found" if report.conclusion == "action_required" else "Guard Passed"
+    lines.append(f'  Gate["{verdict}"]')
     for idx, (fname, (adds, dels)) in enumerate(list(report.stats.file_changes.items())[:8]):
         node = f"F{idx}"
         safe_name = fname.replace('"', "'")
         lines.append(f'  {node}["{safe_name} (+{adds}/-{dels})"]')
         lines.append(f"  PR --> {node}")
-    verdict = "Blocked: Secret Found" if report.conclusion == "action_required" else "Guard Passed"
-    lines.append(f'  Gate["{verdict}"]')
-    for idx in range(min(8, len(report.stats.file_changes))):
-        lines.append(f"  F{idx} --> Gate")
+        syms = report.stats.file_symbols.get(fname, ())
+        if syms:
+            for s_idx, sym in enumerate(syms[:3]):
+                s_node = f"S{idx}_{s_idx}"
+                safe_sym = sym.replace('"', "'")
+                lines.append(f'  {s_node}["{safe_sym}"]')
+                lines.append(f"  {node} --> {s_node}")
+                lines.append(f"  {s_node} --> Gate")
+        else:
+            lines.append(f"  {node} --> Gate")
     lines.append("```")
     return "\n".join(lines)
 
@@ -615,9 +980,11 @@ def format_review_markdown(report: ReviewReport, plan_slug: str, used: int, limi
             lines.append(f"- **[{badge}]** {loc} — {item.title}: {item.recommendation}{fix_tag}")
 
     if report.stats.file_changes:
-        lines.extend(["", "<details><summary>File blast-radius & Mermaid diagram</summary>", ""])
+        lines.extend(["", "<details><summary>File &amp; AST symbol blast-radius &amp; Mermaid diagram</summary>", ""])
         for fname, (adds, dels) in list(report.stats.file_changes.items())[:25]:
-            lines.append(f"- `{fname}` (`+{adds} / -{dels}`)")
+            syms = report.stats.file_symbols.get(fname, ())
+            sym_note = f" — symbols: {', '.join(f'`{s}`' for s in syms)}" if syms else ""
+            lines.append(f"- `{fname}` (`+{adds} / -{dels}`){sym_note}")
         mermaid = build_mermaid_diagram(report)
         if mermaid:
             lines.extend(["", mermaid])

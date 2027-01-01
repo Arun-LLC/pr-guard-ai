@@ -616,9 +616,9 @@ def render_home_page(*, configured: bool) -> str:
     </section>
 
     <section class="metrics-strip">
-      <div class="metric-box"><div class="metric-val">&lt; 50ms</div><div class="metric-lbl">Deterministic Static &amp; Secret Scan</div></div>
-      <div class="metric-box"><div class="metric-val">36 Rules</div><div class="metric-lbl">15 Secrets + 21 Multi-Lang Security/IaC</div></div>
-      <div class="metric-box"><div class="metric-val">Zero-Spam</div><div class="metric-lbl">Upserted Reports + Mermaid Blast Radius</div></div>
+      <div class="metric-box"><div class="metric-val">&lt; 50ms</div><div class="metric-lbl">Static + Deterministic AST Scan</div></div>
+      <div class="metric-box"><div class="metric-val">42 Rules</div><div class="metric-lbl">15 Secrets + 21 Multi-Lang + 6 AST</div></div>
+      <div class="metric-box"><div class="metric-val">Zero-Key</div><div class="metric-lbl">AST Taint &amp; Symbol Blast Radius</div></div>
       <div class="metric-box"><div class="metric-val">0 Bytes</div><div class="metric-lbl">Customer Source Code Stored</div></div>
     </section>
 
@@ -633,6 +633,7 @@ def render_home_page(*, configured: bool) -> str:
 
       <div class="tab-row" id="presetTabs">
         <button class="tab-btn active" type="button" data-preset="secrets">Secret Leak + RCE</button>
+        <button class="tab-btn" type="button" data-preset="ast">Python AST Bugs</button>
         <button class="tab-btn" type="button" data-preset="yaml">YAML + TLS + Bare Except</button>
         <button class="tab-btn" type="button" data-preset="actions">GitHub Actions Injection</button>
         <button class="tab-btn" type="button" data-preset="polyglot">JS / Docker / HTTP</button>
@@ -666,8 +667,8 @@ def render_home_page(*, configured: bool) -> str:
       </div>
       <div class="glass-card" style="--d:2;">
         <div class="step-num">2</div>
-        <h2>36-Rule Multi-Lang Gate</h2>
-        <p>Scans added diff lines in memory for 15 token formats and 21 Python, JS/TS, Go, Actions &amp; Dockerfile risks.</p>
+        <h2>42-Rule + AST Engine</h2>
+        <p>Scans diffs + Python ASTs in memory for 15 token formats, 21 multi-lang sinks, and 6 structural AST bugs without an LLM key.</p>
       </div>
       <div class="glass-card" style="--d:3;">
         <div class="step-num">3</div>
@@ -676,8 +677,8 @@ def render_home_page(*, configured: bool) -> str:
       </div>
       <div class="glass-card" style="--d:4;">
         <div class="step-num">4</div>
-        <h2>Zero-Spam Upsert + Graph</h2>
-        <p>Updates one summary comment per PR with a Mermaid blast-radius diagram, test-coverage check, and size badge.</p>
+        <h2>Symbol Graph + Upsert</h2>
+        <p>Updates one summary comment per PR with a function-level Mermaid blast-radius graph, test guard, and size badge.</p>
       </div>
     </section>
 
@@ -685,6 +686,7 @@ def render_home_page(*, configured: bool) -> str:
     <div class="glass-card" style="--d:1;">
       <div class="tab-row" id="ruleTabs">
         <button class="tab-btn active" type="button" data-rule="secrets">Secret Detectors (15)</button>
+        <button class="tab-btn" type="button" data-rule="ast">Deterministic AST (6)</button>
         <button class="tab-btn" type="button" data-rule="autofix">1-Click Auto-Fix Rules</button>
         <button class="tab-btn" type="button" data-rule="security">Python · JS · Go · Docker</button>
         <button class="tab-btn" type="button" data-rule="config">Commands · Mermaid · YAML</button>
@@ -704,24 +706,24 @@ def render_home_page(*, configured: bool) -> str:
         </thead>
         <tbody>
           <tr>
+            <td><strong>Zero-Key AST + Secret Gate</strong></td>
+            <td class="badge-yes">✓ &lt;50ms 42-rule + AST taint/dead-code scan with no LLM API cost</td>
+            <td>3-minute LLM pipeline / paid tier for security gating</td>
+          </tr>
+          <tr>
             <td><strong>1-Click Commit Suggestions</strong></td>
             <td class="badge-yes">✓ Built-in inline <code>suggestion</code> patches (<code>shell=False</code>, <code>https://</code>, <code>safe_load</code>)</td>
             <td>Mostly prose advice / slow LLM round-trip</td>
           </tr>
           <tr>
-            <td><strong>Deterministic Secret Gate</strong></td>
-            <td class="badge-yes">✓ &lt;50ms Check Run block (15 key &amp; JWT types)</td>
-            <td>Slow / prone to LLM false negatives</td>
-          </tr>
-          <tr>
-            <td><strong>Zero-Spam PR Report + Graph</strong></td>
-            <td class="badge-yes">✓ In-place comment upsert + Mermaid blast radius + test guard</td>
+            <td><strong>Symbol Blast Radius + Zero Spam</strong></td>
+            <td class="badge-yes">✓ In-place comment upsert + AST function Mermaid graph + test guard</td>
             <td>Verbose multi-comment noise per push</td>
           </tr>
           <tr>
             <td><strong>Code Privacy</strong></td>
-            <td class="badge-yes">✓ Strict in-memory diffs · Zero retention</td>
-            <td>External cloud indexing &amp; retention</td>
+            <td class="badge-yes">✓ Strict in-memory diffs · Zero retention · Self-hostable</td>
+            <td>Closed SaaS cloud processing</td>
           </tr>
           <tr>
             <td><strong>Commands &amp; Re-Run Control</strong></td>
@@ -750,8 +752,8 @@ def render_home_page(*, configured: bool) -> str:
         <ul style="flex:1;">
           <li>50 PR scans / month</li>
           <li>1-click inline fixes &amp; Check Run annotations</li>
-          <li>All 36 secret, multi-lang &amp; Docker/IaC rules</li>
-          <li>Mermaid blast-radius graph &amp; test coverage guard</li>
+          <li>All 42 secret, multi-lang, IaC &amp; AST rules</li>
+          <li>AST symbol Mermaid graph &amp; test coverage guard</li>
         </ul>
         <a class="btn" style="margin-top:14px;justify-content:center;" href="{INSTALL_URL}">Install Free →</a>
       </div>
@@ -833,6 +835,24 @@ custom_instructions: "Prioritize auth checks and SQL injection safety."</pre>
             '+subprocess.run(cmd, shell=True)',
             '+def cache_items(items=[]):'
           ].join('\\n'),
+          ast: [
+            'diff --git a/api/users.py b/api/users.py',
+            '+++ b/api/users.py',
+            '@@ -1,0 +1,16 @@',
+            '+async def fetch_user(cursor, user_id: str, mode: str):',
+            '+    q = f"SELECT * FROM users WHERE id = {{user_id}}"',
+            '+    cursor.execute(q)',
+            '+    requests.get("https://auth.internal/check", timeout=2)',
+            '+    if mode == "admin":',
+            '+        return {{"role": "admin", "role": "superuser"}}',
+            '+    elif mode == "admin":',
+            '+        return None',
+            '+    try:',
+            '+        return {{"ok": True}}',
+            '+        unused = 1',
+            '+    except Exception:',
+            '+        pass'
+          ].join('\\n'),
           yaml: [
             'diff --git a/api/client.py b/api/client.py',
             '+++ b/api/client.py',
@@ -886,6 +906,15 @@ custom_instructions: "Prioritize auth checks and SQL injection safety."</pre>
           verdictEl.style.borderColor = isCrit ? 'rgba(251,113,133,0.6)' : 'rgba(100,226,203,0.4)';
           verdictEl.style.color = isCrit ? '#fda4af' : '#64e2cb';
 
+          if (sig && sig.changed_symbols && Object.keys(sig.changed_symbols).length) {{
+            const syms = Object.entries(sig.changed_symbols).map(function (kv) {{
+              return kv[0] + ' (' + kv[1].join(', ') + ')';
+            }});
+            const symBox = document.createElement('div');
+            symBox.className = 'finding-item';
+            symBox.textContent = 'AST Symbols Touched: ' + syms.join(' · ');
+            resultsEl.appendChild(symBox);
+          }}
           if (sig && sig.missing_tests) {{
             const cov = document.createElement('div');
             cov.className = 'finding-item';
@@ -907,7 +936,7 @@ custom_instructions: "Prioritize auth checks and SQL injection safety."</pre>
             return;
           }}
 
-          findings.slice(0, 6).forEach(function (f) {{
+          findings.slice(0, 8).forEach(function (f) {{
             const card = document.createElement('div');
             card.className = 'finding-item' + (f.severity === 'critical' ? ' crit' : '');
             const tag = document.createElement('span');
@@ -986,6 +1015,13 @@ custom_instructions: "Prioritize auth checks and SQL injection safety."</pre>
             'Stripe Live (sk_live_, rk_live_), SendGrid (SG.), Twilio (SK...), npm & PyPI tokens',
             'Google API (AIza), Hugging Face (hf_), Slack (xox...), DB URIs & hardcoded JWTs'
           ],
+          ast: [
+            'AST Taint Flow: tracks dynamic f-strings / + / .format() variables into SQL execute() & shell sinks (no LLM key needed)',
+            'Async Event-Loop Guard: detects blocking time.sleep(), requests.*, urlopen(), subprocess.* inside async def',
+            'Silent Error Swallowing: catches multi-line except Exception: pass blocks without logging or re-raising',
+            'Dead & Redundant Logic: flags unreachable code after return/raise, duplicate elif conditions & duplicate dict keys',
+            'Symbol Blast Radius: maps modified Python functions & classes inside the Mermaid PR diagram'
+          ],
           autofix: [
             'subprocess.*(shell=True) → Auto-suggests shell=False',
             'yaml.load(data) → Auto-suggests yaml.safe_load(data)',
@@ -1003,7 +1039,7 @@ custom_instructions: "Prioritize auth checks and SQL injection safety."</pre>
           config: [
             'Slash commands: /review (@pr-guard), /security, /summary, /help + Check Run Re-run',
             'Zero-spam PR report upsert (updates existing comment in place via HTML marker)',
-            'Auto Mermaid blast-radius graph, PR size badge (XS–XL) & Test Coverage Guard',
+            'Auto Mermaid symbol blast-radius graph, PR size badge (XS–XL) & Test Coverage Guard',
             '.prguard.yml: ignore_paths globs, disable_rules, enable_ai & custom_instructions'
           ]
         }};
@@ -1174,9 +1210,10 @@ def render_docs_page() -> str:
       <h3>3. Optional Per-Repo Configuration (<code>.prguard.yml</code>)</h3>
       <pre class="manifest-pre">{html.escape(yaml_sample)}</pre>
 
-      <h3>4. What Gets Checked Automatically (36 Rules)</h3>
+      <h3>4. What Gets Checked Automatically (42 Rules)</h3>
       <ul>
         <li><strong>Secrets (15 Detectors → blocks Check Run)</strong>: AWS keys, GitHub tokens, OpenAI/Anthropic/OpenRouter keys, Stripe live, SendGrid, Twilio, npm, PyPI, Google API, Hugging Face, Slack, Private Keys, DB URIs, and hardcoded JWTs.</li>
+        <li><strong>Deterministic Python AST (6 Rules · Zero LLM Key Needed)</strong>: variable taint flow into SQL <code>.execute()</code> / shell sinks, blocking <code>time.sleep()</code> / <code>requests.*</code> / <code>subprocess.*</code> inside <code>async def</code>, multi-line silent <code>except Exception: pass</code> handlers, unreachable code after terminal statements, duplicate <code>if/elif</code> branches, duplicate dict keys, plus function/class Mermaid blast-radius mapping.</li>
         <li><strong>Multi-Lang Security, IaC &amp; Reliability (21 Rules + 1-Click Fixes)</strong>: <code>subprocess(..., shell=True)</code>, <code>yaml.load()</code>, <code>verify=False</code>, plain <code>http://</code>, <code>hashlib.md5/sha1</code>, bare <code>except:</code>, Python <code>eval/exec/os.system/pickle</code>, JS <code>child_process.exec</code> / <code>new Function</code>, Go <code>exec.Command("sh", "-c")</code>, SQL interpolation, XSS sinks, Dockerfile <code>USER root</code> / <code>chmod 777</code> / <code>curl | sh</code>, GitHub Actions script injection, and missing <code>timeout=</code>.</li>
       </ul>
       <p style="margin-top:20px;font-size:13.5px;color:var(--muted);">Want to self-host the open-source backend? See <a href="{REPO_URL}">GitHub source</a> or <a href="setup.html">self-hosted manifest setup</a>.</p>

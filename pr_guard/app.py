@@ -133,6 +133,7 @@ def create_app(
                 "est_minutes": signals.est_minutes,
                 "missing_tests": signals.missing_tests,
                 "sensitive_files": list(signals.sensitive_files),
+                "changed_symbols": {k: list(v) for k, v in stats.file_symbols.items()},
             },
             "findings": [
                 {
@@ -311,6 +312,24 @@ def create_app(
             )
             repo_cfg = PrGuardConfig.from_yaml(raw_yaml)
 
+            full_sources: dict[str, str] = {}
+            if head_sha:
+                py_paths: list[str] = []
+                for line in diff_text.splitlines():
+                    if line.startswith("+++ b/"):
+                        cand = line[6:].strip()
+                        if cand.endswith(".py") and cand not in py_paths:
+                            py_paths.append(cand)
+                            if len(py_paths) >= 6:
+                                break
+                for py_path in py_paths:
+                    try:
+                        src = await gh.fetch_repo_file(token, repo_full_name, py_path, ref=head_sha)
+                    except httpx.HTTPError:
+                        src = None
+                    if src and len(src) <= 150_000:
+                        full_sources[py_path] = src
+
             report = await analyze_pull_request(
                 diff_text,
                 enable_ai=(sub.ai_enabled and mode in {"review", "summary"}),
@@ -318,6 +337,7 @@ def create_app(
                 llm_base_url=cfg.llm_base_url,
                 llm_model=cfg.llm_model,
                 config=repo_cfg,
+                full_sources=full_sources,
                 transport=llm_transport,
             )
 
