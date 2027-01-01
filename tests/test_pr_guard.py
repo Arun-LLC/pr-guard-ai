@@ -370,7 +370,8 @@ def test_root_landing_page(tmp_path: Path) -> None:
         resp = client.get(path)
         assert resp.status_code == 200
         assert "PR Guard AI" in resp.text
-        assert "Connected &amp; Running" in resp.text
+        assert "Live on mcp.arunkhatua.me" in resp.text
+        assert 'id="playground"' in resp.text
         assert "backdrop-filter: blur(" in resp.text
 
 
@@ -548,6 +549,30 @@ def test_inline_pr_review_check_annotations_and_issue_comment_trigger(tmp_path: 
     assert r2.status_code == 200
     assert r2.json()["event"] == "issue_comment"
     assert r2.json()["findings"] == 1
+
+
+def test_demo_scan_endpoint_and_size_guard(tmp_path: Path) -> None:
+    cfg = Settings(
+        github_app_id="",
+        github_private_key="",
+        github_webhook_secret="sec",
+        database_path=str(tmp_path / "db.sqlite"),
+        llm_api_key="",
+        llm_base_url="https://api.openai.com/v1",
+        llm_model="gpt-4o-mini",
+    )
+    client = TestClient(create_app(cfg))
+    resp = client.post("/api/demo-scan", json={"diff": "cfg = yaml.load(raw)\nsubprocess.run(cmd, shell=True)"})
+    assert resp.status_code == 200
+    data = resp.json()
+    assert data["conclusion"] == "success"
+    titles = {f["title"] for f in data["findings"]}
+    assert "Unsafe YAML deserialization" in titles
+    assert "Shell injection risk" in titles
+
+    too_big = client.post("/api/demo-scan", json={"diff": "a" * 20000})
+    assert too_big.status_code == 422
+
 
 
 

@@ -9,7 +9,9 @@ from typing import Any
 
 import httpx
 from fastapi import FastAPI, Header, HTTPException, Request
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import HTMLResponse
+from pydantic import BaseModel, Field
 
 from .analyzer import (
     PrGuardConfig,
@@ -17,6 +19,7 @@ from .analyzer import (
     build_check_annotations,
     build_inline_comments,
     format_review_markdown,
+    scan_unified_diff_with_stats,
 )
 from .billing import BillingStore
 from .config import Settings, save_app_credentials
@@ -36,6 +39,19 @@ _PR_REVIEW_ACTIONS = frozenset({"opened", "synchronize", "reopened"})
 _REVIEW_TRIGGER_RE = re.compile(r"(?i)(?:^|\s)(?:/review|@pr-guard)\b")
 
 
+class DemoScanRequest(BaseModel):
+    diff: str = Field(..., min_length=1, max_length=16384)
+
+
+def _normalize_demo_diff(raw_text: str) -> str:
+    if "+++ " in raw_text or raw_text.lstrip().startswith("diff --git "):
+        return raw_text
+    lines = raw_text.splitlines()
+    header = f"diff --git a/snippet.py b/snippet.py\n+++ b/snippet.py\n@@ -1,0 +1,{len(lines)} @@"
+    body = "\n".join(line if line.startswith("+") else f"+{line}" for line in lines)
+    return f"{header}\n{body}"
+
+
 def create_app(
     settings: Settings | None = None,
     *,
@@ -47,6 +63,12 @@ def create_app(
     store = billing_store or BillingStore(cfg.database_path)
 
     app = FastAPI(title="PR Guard AI", version="0.1.0", docs_url=None, redoc_url=None)
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=["https://mcp.arunkhatua.me", "https://arun-llc.github.io"],
+        allow_methods=["GET", "POST", "OPTIONS"],
+        allow_headers=["Content-Type"],
+    )
     app.state.settings = cfg
     app.state.billing = store
 
@@ -86,6 +108,32 @@ def create_app(
         return {
             "status": "ok",
             "configured": bool(cfg.github_app_id and cfg.github_private_key),
+        }
+
+    @app.post("/api/demo-scan")
+    async def demo_scan(payload: DemoScanRequest) -> dict[str, Any]:
+        normalized = _normalize_demo_diff(payload.diff)
+        findings, stats = scan_unified_diff_with_stats(normalized)
+        has_critical = any(f.severity == "critical" for f in findings)
+        return {
+            "conclusion": "action_required" if has_critical else "success",
+            "stats": {
+                "files_changed": stats.files_changed,
+                "additions": stats.additions,
+                "deletions": stats.deletions,
+            },
+            "findings": [
+                {
+                    "severity": f.severity,
+                    "category": f.category,
+                    "file": f.file,
+                    "line": f.line,
+                    "title": f.title,
+                    "recommendation": f.recommendation,
+                    "suggestion": f.suggestion,
+                }
+                for f in findings[:25]
+            ],
         }
 
     @app.get("/manifest/callback", response_class=HTMLResponse)

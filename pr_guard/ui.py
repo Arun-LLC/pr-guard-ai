@@ -1,4 +1,4 @@
-"""Animated glassmorphism web pages served by PR Guard AI."""
+"""Flagship animated glassmorphism web application for PR Guard AI."""
 
 from __future__ import annotations
 
@@ -11,17 +11,19 @@ SUPPORT_EMAIL = "support@arunkhatua.me"
 
 _BASE_CSS = """
 :root {
-  --bg: #040914;
-  --bg-deep: #071224;
-  --glass: rgba(13, 27, 46, 0.56);
-  --glass-strong: rgba(16, 33, 56, 0.72);
+  --bg: #030712;
+  --bg-deep: #071326;
+  --glass: rgba(13, 27, 48, 0.56);
+  --glass-strong: rgba(16, 34, 58, 0.74);
   --border: rgba(148, 210, 255, 0.18);
-  --border-bright: rgba(100, 226, 203, 0.42);
+  --border-bright: rgba(100, 226, 203, 0.45);
   --text: #eef6ff;
   --muted: #9eb7d2;
   --accent: #64e2cb;
   --accent2: #38bdf8;
   --accent3: #818cf8;
+  --danger: #fb7185;
+  --warn: #fbbf24;
 }
 * { box-sizing: border-box; }
 html { scroll-behavior: smooth; }
@@ -30,13 +32,13 @@ body {
   min-height: 100vh;
   font: 16px/1.65 system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
   color: var(--text);
-  background: linear-gradient(160deg, var(--bg) 0%, var(--bg-deep) 55%, #06101f 100%);
+  background: linear-gradient(165deg, var(--bg) 0%, var(--bg-deep) 52%, #050d1d 100%);
   overflow-x: hidden;
   position: relative;
 }
 a { color: var(--accent); text-decoration: none; transition: color .2s ease; }
 a:hover { color: #9cf5e4; }
-code, pre {
+code, pre, textarea.code-input {
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 }
 code {
@@ -44,7 +46,7 @@ code {
   border: 1px solid rgba(125, 211, 252, 0.18);
   padding: 2px 7px;
   border-radius: 7px;
-  font-size: 0.9em;
+  font-size: 0.88em;
 }
 .bg-scene {
   position: fixed;
@@ -61,64 +63,68 @@ code {
   background-image:
     linear-gradient(rgba(125, 211, 252, 0.04) 1px, transparent 1px),
     linear-gradient(90deg, rgba(125, 211, 252, 0.04) 1px, transparent 1px);
-  background-size: 48px 48px;
-  mask-image: radial-gradient(circle at 50% 20%, black 25%, transparent 80%);
+  background-size: 52px 52px;
+  mask-image: radial-gradient(circle at 50% 18%, black 28%, transparent 82%);
 }
 .orb {
   position: absolute;
   border-radius: 50%;
-  filter: blur(80px);
-  opacity: 0.45;
+  filter: blur(90px);
+  opacity: 0.48;
   will-change: transform;
 }
 .orb-1 {
-  width: 520px; height: 520px;
-  top: -140px; left: -120px;
-  background: radial-gradient(circle, rgba(56, 189, 248, 0.55), transparent 70%);
+  width: 560px; height: 560px;
+  top: -160px; left: -120px;
+  background: radial-gradient(circle, rgba(56, 189, 248, 0.56), transparent 70%);
   animation: orbFloat1 18s ease-in-out infinite alternate;
 }
 .orb-2 {
-  width: 460px; height: 460px;
-  top: 22%; right: -120px;
-  background: radial-gradient(circle, rgba(100, 226, 203, 0.45), transparent 70%);
+  width: 500px; height: 500px;
+  top: 18%; right: -140px;
+  background: radial-gradient(circle, rgba(100, 226, 203, 0.46), transparent 70%);
   animation: orbFloat2 22s ease-in-out infinite alternate;
 }
 .orb-3 {
-  width: 500px; height: 500px;
-  bottom: -180px; left: 28%;
-  background: radial-gradient(circle, rgba(129, 140, 248, 0.35), transparent 70%);
+  width: 540px; height: 540px;
+  bottom: -180px; left: 26%;
+  background: radial-gradient(circle, rgba(129, 140, 248, 0.36), transparent 70%);
   animation: orbFloat3 26s ease-in-out infinite alternate;
 }
 @keyframes orbFloat1 {
   0% { transform: translate3d(0, 0, 0) scale(1); }
-  100% { transform: translate3d(90px, 60px, 0) scale(1.12); }
+  100% { transform: translate3d(95px, 65px, 0) scale(1.12); }
 }
 @keyframes orbFloat2 {
   0% { transform: translate3d(0, 0, 0) scale(1); }
-  100% { transform: translate3d(-85px, 75px, 0) scale(0.92); }
+  100% { transform: translate3d(-90px, 80px, 0) scale(0.92); }
 }
 @keyframes orbFloat3 {
   0% { transform: translate3d(0, 0, 0) scale(1); }
-  100% { transform: translate3d(60px, -70px, 0) scale(1.08); }
+  100% { transform: translate3d(70px, -70px, 0) scale(1.08); }
 }
 @keyframes glassRise {
-  0% { opacity: 0; transform: translate3d(0, 22px, 0) scale(0.985); }
+  0% { opacity: 0; transform: translate3d(0, 24px, 0) scale(0.985); }
   100% { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
 }
 @keyframes pulseGlow {
-  0%, 100% { box-shadow: 0 0 0 0 rgba(100, 226, 203, 0.6); }
+  0%, 100% { box-shadow: 0 0 0 0 rgba(100, 226, 203, 0.65); }
   50% { box-shadow: 0 0 0 8px rgba(100, 226, 203, 0); }
 }
+@keyframes beamFlow {
+  0% { background-position: 0% 50%; }
+  100% { background-position: 200% 50%; }
+}
 .wrap {
-  max-width: 1100px;
+  max-width: 1240px;
   margin: 0 auto;
-  padding: 20px 20px 72px;
+  padding: 20px 22px 84px;
 }
 .nav-wrap {
   position: sticky;
   top: 14px;
-  z-index: 40;
-  margin-bottom: 28px;
+  z-index: 50;
+  margin-bottom: 34px;
 }
 header.glass-nav {
   display: flex;
@@ -126,19 +132,20 @@ header.glass-nav {
   align-items: center;
   gap: 14px;
   flex-wrap: wrap;
-  padding: 12px 18px;
+  padding: 12px 20px;
   border-radius: 18px;
-  background: rgba(10, 22, 39, 0.66);
+  background: rgba(8, 18, 34, 0.68);
   border: 1px solid var(--border);
-  backdrop-filter: blur(22px) saturate(180%);
-  -webkit-backdrop-filter: blur(22px) saturate(180%);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12), 0 12px 36px rgba(0, 0, 0, 0.38);
+  backdrop-filter: blur(24px) saturate(185%);
+  -webkit-backdrop-filter: blur(24px) saturate(185%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.13), 0 14px 40px rgba(0, 0, 0, 0.42);
 }
 .brand {
   display: inline-flex;
   align-items: center;
   gap: 10px;
   font-weight: 800;
+  font-size: 16.5px;
   letter-spacing: -0.02em;
   color: var(--text);
 }
@@ -155,12 +162,12 @@ nav.nav-links {
   flex-wrap: wrap;
 }
 nav.nav-links a {
-  padding: 6px 12px;
+  padding: 6px 13px;
   border-radius: 999px;
   font-size: 14px;
   font-weight: 600;
   color: var(--muted);
-  transition: background .2s ease, color .2s ease, transform .2s ease;
+  transition: background .2s ease, color .2s ease;
 }
 nav.nav-links a:hover,
 nav.nav-links a.active {
@@ -174,23 +181,23 @@ nav.nav-links a.active {
 .glass-card {
   position: relative;
   overflow: hidden;
-  border-radius: 20px;
-  padding: 24px;
+  border-radius: 22px;
+  padding: 26px;
   background: var(--glass);
   border: 1px solid var(--border);
-  backdrop-filter: blur(20px) saturate(165%);
-  -webkit-backdrop-filter: blur(20px) saturate(165%);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 20px 50px rgba(0, 0, 0, 0.42);
+  backdrop-filter: blur(22px) saturate(170%);
+  -webkit-backdrop-filter: blur(22px) saturate(170%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 22px 54px rgba(0, 0, 0, 0.45);
   transition: transform .32s cubic-bezier(.22, .61, .36, 1), border-color .32s ease, box-shadow .32s ease;
   animation: glassRise .65s cubic-bezier(.22, .61, .36, 1) both;
-  animation-delay: calc(var(--d, 0) * 80ms);
+  animation-delay: calc(var(--d, 0) * 75ms);
 }
 .glass-card::before {
   content: "";
   position: absolute;
   inset: 0;
   pointer-events: none;
-  background: radial-gradient(360px circle at var(--mx, 50%) var(--my, 0%), rgba(100, 226, 203, 0.13), transparent 60%);
+  background: radial-gradient(400px circle at var(--mx, 50%) var(--my, 0%), rgba(100, 226, 203, 0.13), transparent 60%);
   opacity: 0;
   transition: opacity .3s ease;
 }
@@ -202,14 +209,14 @@ nav.nav-links a.active {
   width: 60%;
   height: 300%;
   transform: rotate(24deg);
-  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.08), transparent);
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.07), transparent);
   transition: transform .7s ease;
   pointer-events: none;
 }
 .glass-card:hover {
   transform: translateY(-4px);
   border-color: var(--border-bright);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.2), 0 26px 60px rgba(0, 0, 0, 0.55);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.2), 0 28px 66px rgba(0, 0, 0, 0.56);
 }
 .glass-card:hover::before { opacity: 1; }
 .glass-card:hover::after { transform: translateX(260%) rotate(24deg); }
@@ -222,7 +229,7 @@ nav.nav-links a.active {
   font-size: 13.5px;
   font-weight: 700;
   background: rgba(100, 226, 203, 0.12);
-  border: 1px solid rgba(100, 226, 203, 0.35);
+  border: 1px solid rgba(100, 226, 203, 0.36);
   color: var(--accent);
 }
 .pill-dot {
@@ -231,33 +238,46 @@ nav.nav-links a.active {
   background: var(--accent);
   animation: pulseGlow 2s ease-in-out infinite;
 }
-h1 {
-  font-size: clamp(30px, 4.8vw, 50px);
-  line-height: 1.1;
-  letter-spacing: -0.03em;
-  margin: 16px 0 14px;
+.hero-center {
+  text-align: center;
+  padding: 26px 0 32px;
+}
+.hero-center h1 {
+  font-size: clamp(36px, 5.4vw, 64px);
+  line-height: 1.07;
+  letter-spacing: -0.035em;
+  margin: 18px auto 16px;
+  max-width: 18ch;
+}
+.hero-center .lead {
+  margin: 0 auto 28px;
+  font-size: 18.5px;
+  max-width: 66ch;
 }
 .grad-text {
-  background: linear-gradient(120deg, #eef6ff 10%, #64e2cb 55%, #38bdf8 95%);
+  background: linear-gradient(115deg, #f8fbff 8%, #64e2cb 48%, #38bdf8 82%, #818cf8 100%);
+  background-size: 200% auto;
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
+  animation: beamFlow 8s linear infinite;
 }
 .lead { color: #c9dcef; font-size: 17.5px; max-width: 64ch; margin: 0 0 24px; }
 .cta { display: flex; gap: 12px; flex-wrap: wrap; }
+.cta-center { justify-content: center; }
 .btn {
   position: relative;
   overflow: hidden;
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  padding: 11px 20px;
+  padding: 12px 22px;
   border-radius: 999px;
   font-weight: 700;
-  font-size: 14.5px;
+  font-size: 15px;
   cursor: pointer;
   border: 1px solid var(--border);
-  background: rgba(16, 33, 56, 0.7);
+  background: rgba(16, 33, 56, 0.72);
   color: var(--text);
   backdrop-filter: blur(12px);
   transition: transform .22s ease, border-color .22s ease, box-shadow .22s ease;
@@ -271,48 +291,178 @@ h1 {
   background: linear-gradient(135deg, var(--accent), var(--accent2));
   color: #04121e;
   border: 0;
-  box-shadow: 0 8px 26px rgba(56, 189, 248, 0.28);
+  box-shadow: 0 10px 30px rgba(56, 189, 248, 0.3);
 }
 .btn.primary:hover {
   color: #04121e;
-  box-shadow: 0 12px 34px rgba(100, 226, 203, 0.38);
+  box-shadow: 0 14px 38px rgba(100, 226, 203, 0.42);
 }
-.hero-grid {
+.metrics-strip {
   display: grid;
-  grid-template-columns: 1.15fr 0.85fr;
+  grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+  gap: 14px;
+  margin: 26px 0 38px;
+}
+.metric-box {
+  padding: 16px 18px;
+  border-radius: 16px;
+  background: rgba(10, 22, 40, 0.56);
+  border: 1px solid rgba(148, 210, 255, 0.14);
+  backdrop-filter: blur(16px);
+  text-align: center;
+}
+.metric-val {
+  font-size: 24px;
+  font-weight: 800;
+  color: var(--accent);
+  line-height: 1.2;
+}
+.metric-lbl {
+  font-size: 13px;
+  color: var(--muted);
+  margin-top: 4px;
+}
+.playground-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
   gap: 20px;
-  align-items: stretch;
+  margin-top: 16px;
+}
+.tab-row {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 14px;
+}
+.tab-btn {
+  padding: 7px 14px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: rgba(8, 19, 34, 0.65);
+  color: var(--muted);
+  font: inherit;
+  font-size: 13.5px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all .2s ease;
+}
+.tab-btn.active, .tab-btn:hover {
+  color: var(--text);
+  border-color: var(--border-bright);
+  background: rgba(100, 226, 203, 0.14);
+}
+.tab-btn.active { color: var(--accent); }
+textarea.code-input {
+  width: 100%;
+  min-height: 230px;
+  resize: vertical;
+  padding: 14px;
+  border-radius: 14px;
+  border: 1px solid rgba(125, 211, 252, 0.2);
+  background: rgba(4, 10, 20, 0.84);
+  color: #e2eefc;
+  font-size: 13px;
+  line-height: 1.55;
+}
+.finding-item {
+  border-radius: 14px;
+  padding: 14px 16px;
+  background: rgba(6, 14, 26, 0.78);
+  border: 1px solid rgba(148, 210, 255, 0.16);
+  margin-bottom: 12px;
+}
+.finding-item.crit { border-color: rgba(251, 113, 133, 0.45); }
+.sev-tag {
+  display: inline-block;
+  font-size: 11.5px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  padding: 2px 8px;
+  border-radius: 999px;
+}
+.sev-crit { background: rgba(251, 113, 133, 0.16); color: #fda4af; }
+.sev-warn { background: rgba(251, 191, 36, 0.15); color: #fcd34d; }
+.patch-box {
+  margin-top: 10px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: rgba(10, 36, 38, 0.65);
+  border: 1px solid rgba(100, 226, 203, 0.35);
+  font-family: ui-monospace, Menlo, Consolas, monospace;
+  font-size: 12.5px;
+}
+.pipeline-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 16px;
+  margin-top: 16px;
+}
+.step-num {
+  display: inline-flex;
+  width: 30px; height: 30px;
+  border-radius: 50%;
+  align-items: center; justify-content: center;
+  font-weight: 800; font-size: 14px;
+  background: linear-gradient(135deg, var(--accent), var(--accent2));
+  color: #04121e;
+  margin-bottom: 10px;
 }
 .grid-3 {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
   gap: 18px;
-  margin-top: 24px;
+  margin-top: 20px;
 }
 .section-title {
-  margin: 44px 0 14px;
-  font-size: 24px;
-  letter-spacing: -0.02em;
+  margin: 54px 0 14px;
+  font-size: clamp(24px, 3vw, 32px);
+  letter-spacing: -0.025em;
+}
+.section-sub {
+  margin: -6px 0 20px;
+  color: var(--muted);
+  font-size: 16px;
 }
 .glass-card h2 { font-size: 19px; margin: 0 0 8px; }
 .glass-card h3 { font-size: 17px; margin: 22px 0 8px; color: #bae6fd; }
 .glass-card p, .glass-card li { color: #c4d9ed; font-size: 15px; }
-.price { font-size: 32px; font-weight: 800; color: var(--accent); margin: 8px 0; }
-.terminal {
-  background: rgba(5, 11, 20, 0.72);
-  border: 1px solid rgba(125, 211, 252, 0.16);
-  border-radius: 14px;
-  padding: 16px;
-  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  font-size: 13px;
-  line-height: 1.55;
-  color: #d6e6f7;
+.price { font-size: 34px; font-weight: 800; color: var(--accent); margin: 8px 0; }
+.billing-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px;
+  border-radius: 999px;
+  background: rgba(9, 20, 36, 0.72);
+  border: 1px solid var(--border);
+  margin-bottom: 8px;
 }
-.term-dots { display: flex; gap: 6px; margin-bottom: 10px; }
-.term-dots span { width: 10px; height: 10px; border-radius: 50%; background: rgba(158, 183, 210, 0.35); }
-.term-dots span:nth-child(1) { background: #fb7185; }
-.term-dots span:nth-child(2) { background: #fbbf24; }
-.term-dots span:nth-child(3) { background: #34d399; }
+.comp-table-wrap { overflow-x: auto; }
+table.comp-table { width: 100%; border-collapse: collapse; font-size: 14.5px; }
+table.comp-table th, table.comp-table td {
+  padding: 13px 16px;
+  text-align: left;
+  border-bottom: 1px solid rgba(148, 210, 255, 0.12);
+}
+table.comp-table th { color: #eef6ff; font-weight: 700; }
+table.comp-table td { color: #c4d9ed; }
+.badge-yes { color: var(--accent); font-weight: 700; }
+details.faq-item {
+  border-radius: 16px;
+  padding: 16px 20px;
+  background: rgba(11, 24, 44, 0.56);
+  border: 1px solid var(--border);
+  margin-bottom: 12px;
+  backdrop-filter: blur(18px);
+}
+details.faq-item summary {
+  cursor: pointer;
+  font-weight: 700;
+  color: var(--text);
+  list-style: none;
+}
+details.faq-item p { margin: 10px 0 0; color: #c4d9ed; font-size: 14.5px; }
 label { display: block; font-weight: 600; margin: 14px 0 6px; }
 input[type="url"], input[type="text"] {
   width: 100%;
@@ -324,45 +474,21 @@ input[type="url"], input[type="text"] {
   font: inherit;
 }
 pre.manifest-pre {
-  background: rgba(5, 12, 22, 0.78);
+  background: rgba(5, 12, 22, 0.8);
   border: 1px solid rgba(125, 211, 252, 0.16);
-  padding: 14px;
+  padding: 15px;
   border-radius: 14px;
   overflow: auto;
   font-size: 13px;
   color: #c8daec;
 }
-.comp-table-wrap {
-  overflow-x: auto;
-}
-table.comp-table {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: 14.5px;
-}
-table.comp-table th, table.comp-table td {
-  padding: 12px 14px;
-  text-align: left;
-  border-bottom: 1px solid rgba(148, 210, 255, 0.12);
-}
-table.comp-table th {
-  color: #eef6ff;
-  font-weight: 700;
-}
-table.comp-table td {
-  color: #c4d9ed;
-}
-.badge-yes {
-  color: var(--accent);
-  font-weight: 700;
-}
 footer.glass-footer {
-  margin-top: 48px;
-  padding: 18px 22px;
-  border-radius: 16px;
-  background: rgba(10, 22, 39, 0.5);
+  margin-top: 56px;
+  padding: 20px 24px;
+  border-radius: 18px;
+  background: rgba(10, 22, 39, 0.54);
   border: 1px solid var(--border);
-  backdrop-filter: blur(16px);
+  backdrop-filter: blur(18px);
   color: var(--muted);
   font-size: 14px;
   display: flex;
@@ -370,8 +496,12 @@ footer.glass-footer {
   flex-wrap: wrap;
   gap: 12px;
 }
-@media (max-width: 860px) {
-  .hero-grid { grid-template-columns: 1fr; }
+@media (max-width: 960px) {
+  .playground-grid { grid-template-columns: 1fr; }
+  .pipeline-grid { grid-template-columns: repeat(2, 1fr); }
+}
+@media (max-width: 600px) {
+  .pipeline-grid { grid-template-columns: 1fr; }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
@@ -444,7 +574,7 @@ def render_page(
           {nav_item("privacy.html", "Privacy", "privacy")}
           {nav_item("terms.html", "Terms", "terms")}
           <a href="{REPO_URL}" target="_blank" rel="noopener">GitHub ↗</a>
-          <a class="btn primary" style="padding:7px 14px;font-size:13.5px;" href="{INSTALL_URL}">Install App</a>
+          <a class="btn primary" style="padding:7px 15px;font-size:13.5px;" href="{INSTALL_URL}">Install Free</a>
         </nav>
       </header>
     </div>
@@ -452,7 +582,7 @@ def render_page(
     {body_html}
 
     <footer class="glass-footer">
-      <span>© 2026 Arun LLC · PR Guard AI</span>
+      <span>© 2026–2027 Arun LLC · PR Guard AI</span>
       <span>
         <a href="docs.html">Docs</a> ·
         <a href="privacy.html">Privacy Policy</a> ·
@@ -469,55 +599,97 @@ def render_page(
 
 
 def render_home_page(*, configured: bool) -> str:
-    """Render the full animated glassmorphism homepage."""
-    status_label = "Connected &amp; Running on mcp.arunkhatua.me" if configured else "Awaiting GitHub App Setup"
+    """Render the flagship interactive animated glassmorphism web app homepage."""
+    status_label = "Live on mcp.arunkhatua.me · Ready for Your Repos" if configured else "Awaiting GitHub App Setup"
     body = f"""
-    <section class="hero-grid">
-      <div class="glass-card" style="--d:0;">
-        <span class="pill"><span class="pill-dot"></span>{status_label}</span>
-        <h1><span class="grad-text">Catch bugs &amp; leaked secrets</span> on every pull request</h1>
-        <p class="lead">
-          <strong>PR Guard AI</strong> by Arun LLC integrates with GitHub via Check Runs and PR comments—combining instant deterministic secret/vulnerability scanning with optional AI diff review and GitHub Marketplace billing.
-        </p>
-        <div class="cta">
-          <a class="btn primary" href="{INSTALL_URL}">Install GitHub App →</a>
-          <a class="btn" href="#plans">View Plans</a>
-          <a class="btn" href="docs.html">Docs &amp; .prguard.yml</a>
-        </div>
-      </div>
-
-      <div class="glass-card" style="--d:1;">
-        <h2 style="margin-bottom:12px;">Live Diff Guard Preview</h2>
-        <div class="terminal" id="demoTerminal">
-          <div class="term-dots"><span></span><span></span><span></span></div>
-          <div id="demoLines">
-            <div><span style="color:#64e2cb;">$</span> webhook POST /webhook (pull_request.opened)</div>
-            <div style="color:#fbbf24;">! [critical] Possible AWS Access Key exposed in diff</div>
-            <div style="color:#38bdf8;">! [high] Unsafe subprocess shell=True sink in main.py</div>
-            <div style="color:#a7f3d0;">✓ Check Run posted: action_required · 2 findings</div>
-          </div>
-        </div>
-        <p style="margin:14px 0 0;font-size:13.5px;color:var(--muted);">
-          HMAC-SHA256 verified webhooks · SQLite monthly quota tracking · Zero training on your private diffs.
-        </p>
+    <section class="hero-center">
+      <span class="pill"><span class="pill-dot"></span>{status_label}</span>
+      <h1><span class="grad-text">Catch bugs, block leaked secrets,</span> and auto-fix PRs in 1 click</h1>
+      <p class="lead">
+        <strong>PR Guard AI</strong> delivers millisecond deterministic secret blocking, inline Check Run line annotations, 1-click GitHub <code>Commit suggestion</code> patches, and staff-grade AI code review—with zero YAML config and zero code retention.
+      </p>
+      <div class="cta cta-center">
+        <a class="btn primary" href="{INSTALL_URL}">Install Free on GitHub →</a>
+        <a class="btn" href="#playground">Try Live Scanner ↓</a>
+        <a class="btn" href="#plans">Compare Plans</a>
       </div>
     </section>
 
-    <h2 class="section-title">Why Developers Switch to PR Guard AI</h2>
-    <section class="grid-3">
+    <section class="metrics-strip">
+      <div class="metric-box"><div class="metric-val">&lt; 50ms</div><div class="metric-lbl">Deterministic Static &amp; Secret Scan</div></div>
+      <div class="metric-box"><div class="metric-val">23 Rules</div><div class="metric-lbl">10 Secrets + 13 Security/Bug Detectors</div></div>
+      <div class="metric-box"><div class="metric-val">1-Click</div><div class="metric-lbl">GitHub Commit Suggestion Fixes</div></div>
+      <div class="metric-box"><div class="metric-val">0 Bytes</div><div class="metric-lbl">Customer Source Code Stored</div></div>
+    </section>
+
+    <div class="glass-card" id="playground" style="--d:0;">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:14px;">
+        <div>
+          <span class="pill" style="margin-bottom:8px;">Interactive Live Engine</span>
+          <h2 style="margin:0;font-size:24px;">Test PR Guard AI Right Here on Real Diffs</h2>
+        </div>
+        <button class="btn primary" id="runScanBtn" type="button">Run Live Guard Scan →</button>
+      </div>
+
+      <div class="tab-row" id="presetTabs">
+        <button class="tab-btn active" type="button" data-preset="secrets">Secret Leak + RCE</button>
+        <button class="tab-btn" type="button" data-preset="yaml">YAML + TLS + Bare Except</button>
+        <button class="tab-btn" type="button" data-preset="actions">GitHub Actions Injection</button>
+        <button class="tab-btn" type="button" data-preset="clean">Clean Diff</button>
+      </div>
+
+      <div class="playground-grid">
+        <div>
+          <textarea class="code-input" id="diffEditor" aria-label="Pull request diff input" spellcheck="false"></textarea>
+          <p style="margin:8px 0 0;font-size:13px;color:var(--muted);">
+            Paste any unified git diff or raw code lines above and click <strong>Run Live Guard Scan</strong>—calls <code>POST /api/demo-scan</code> live.
+          </p>
+        </div>
+        <div>
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+            <strong>Check Run Verdict</strong>
+            <span class="pill" id="verdictPill">Ready</span>
+          </div>
+          <div id="scanResults"></div>
+        </div>
+      </div>
+    </div>
+
+    <h2 class="section-title">How Every Pull Request Is Guarded</h2>
+    <p class="section-sub">Fast, quiet, and actionable from commit push to merge.</p>
+    <section class="pipeline-grid">
+      <div class="glass-card" style="--d:1;">
+        <div class="step-num">1</div>
+        <h2>PR Trigger</h2>
+        <p>Runs automatically on <code>opened</code>, <code>synchronize</code>, <code>reopened</code>, or on-demand via <code>/review</code> comments.</p>
+      </div>
       <div class="glass-card" style="--d:2;">
-        <h2>1. 1-Click Auto-Fix Suggestions</h2>
-        <p>Posts inline GitHub PR review <code>suggestion</code> patches (<code>shell=False</code>, <code>yaml.safe_load</code>, <code>verify=True</code>, <code>except Exception:</code>) and exact Check Run line annotations—click <strong>Commit suggestion</strong> to fix in 1 click.</p>
+        <div class="step-num">2</div>
+        <h2>Static &amp; Secret Gate</h2>
+        <p>Scans added diff lines in memory for 10+ token formats and 13 unsafe sinks before hitting any LLM.</p>
       </div>
       <div class="glass-card" style="--d:3;">
-        <h2>2. Zero-Latency Secret &amp; Security Guard</h2>
-        <p>Blocks 10+ credential types (AWS, GitHub, Stripe, OpenAI, Google, DB URIs) and injection sinks (<code>eval</code>, SQL concat, GitHub Actions script injection, XSS) in milliseconds with zero LLM hallucinations.</p>
+        <div class="step-num">3</div>
+        <h2>1-Click Inline Fixes</h2>
+        <p>Posts GitHub <code>suggestion</code> patches &amp; Check Run annotations on exact line numbers inside <em>Files changed</em>.</p>
       </div>
       <div class="glass-card" style="--d:4;">
-        <h2>3. Signal Over Noise + <code>.prguard.yml</code></h2>
-        <p>Replaces walls of generic AI fluff with a crisp blast-radius table, custom <code>.prguard.yml</code> ignore/rule controls, and on-demand <code>/review</code> comment triggers.</p>
+        <div class="step-num">4</div>
+        <h2>Staff-Grade AI Pass</h2>
+        <p>Pro &amp; Team plans add concise AI bug, race-condition, and edge-case guidance tailored by <code>.prguard.yml</code>.</p>
       </div>
     </section>
+
+    <h2 class="section-title">Built-In Detection Coverage</h2>
+    <div class="glass-card" style="--d:1;">
+      <div class="tab-row" id="ruleTabs">
+        <button class="tab-btn active" type="button" data-rule="secrets">Secret Detectors (10)</button>
+        <button class="tab-btn" type="button" data-rule="autofix">1-Click Auto-Fix Rules</button>
+        <button class="tab-btn" type="button" data-rule="security">Injection &amp; Reliability</button>
+        <button class="tab-btn" type="button" data-rule="config">.prguard.yml &amp; AI</button>
+      </div>
+      <div id="rulePanel"></div>
+    </div>
 
     <h2 class="section-title">PR Guard AI vs Generic AI Reviewers</h2>
     <div class="glass-card comp-table-wrap" style="--d:2;">
@@ -533,12 +705,12 @@ def render_home_page(*, configured: bool) -> str:
           <tr>
             <td><strong>1-Click Commit Suggestions</strong></td>
             <td class="badge-yes">✓ Built-in inline <code>suggestion</code> patches</td>
-            <td>Prose advice only</td>
+            <td>Mostly prose advice</td>
           </tr>
           <tr>
             <td><strong>Deterministic Secret Gate</strong></td>
-            <td class="badge-yes">✓ Millisecond Check Run block (10+ key types)</td>
-            <td>Slow / LLM-dependent</td>
+            <td class="badge-yes">✓ &lt;50ms Check Run block (10+ key types)</td>
+            <td>Slow / LLM false negatives</td>
           </tr>
           <tr>
             <td><strong>Files-Changed Line Annotations</strong></td>
@@ -559,7 +731,17 @@ def render_home_page(*, configured: bool) -> str:
       </table>
     </div>
 
-    <h2 class="section-title" id="plans">Marketplace Plans</h2>
+    <div style="display:flex;justify-content:space-between;align-items:flex-end;gap:14px;flex-wrap:wrap;margin-top:54px;">
+      <div>
+        <h2 class="section-title" id="plans" style="margin:0 0 8px;">Simple Plans for Every Team</h2>
+        <p class="section-sub" style="margin:0;">Start free forever with 50 PR scans/month—no credit card required.</p>
+      </div>
+      <div class="billing-switch" id="billingToggle">
+        <button class="tab-btn active" type="button" data-cycle="monthly">Monthly</button>
+        <button class="tab-btn" type="button" data-cycle="yearly">Yearly · Save 17%</button>
+      </div>
+    </div>
+
     <section class="grid-3">
       <div class="glass-card" style="--d:2;display:flex;flex-direction:column;">
         <h2>Free</h2>
@@ -567,38 +749,41 @@ def render_home_page(*, configured: bool) -> str:
         <ul style="flex:1;">
           <li>50 PR scans / month</li>
           <li>1-click inline fixes &amp; Check Run annotations</li>
+          <li>All 23 secret &amp; security/bug rules</li>
           <li>Public &amp; private repositories</li>
         </ul>
-        <a class="btn" style="margin-top:12px;justify-content:center;" href="{INSTALL_URL}">Install Free →</a>
+        <a class="btn" style="margin-top:14px;justify-content:center;" href="{INSTALL_URL}">Install Free →</a>
       </div>
-      <div class="glass-card" style="--d:3;display:flex;flex-direction:column;border-color:rgba(100,226,203,0.42);">
+      <div class="glass-card" style="--d:3;display:flex;flex-direction:column;border-color:rgba(100,226,203,0.45);">
         <span class="pill" style="margin-bottom:10px;align-self:flex-start;">Most Popular</span>
         <h2>Pro</h2>
-        <div class="price">$19 <span style="font-size:14px;color:var(--muted);font-weight:500;">/ month</span></div>
+        <div class="price" id="proPrice">$19 <span style="font-size:14px;color:var(--muted);font-weight:500;">/ month</span></div>
         <ul style="flex:1;">
           <li>500 PR reviews / month</li>
           <li>Staff-grade AI bug &amp; edge-case review</li>
           <li>Custom <code>.prguard.yml</code> + <code>/review</code> triggers</li>
+          <li>Email support at {SUPPORT_EMAIL}</li>
         </ul>
-        <a class="btn primary" style="margin-top:12px;justify-content:center;" href="{INSTALL_URL}">Start with PR Guard AI →</a>
+        <a class="btn primary" style="margin-top:14px;justify-content:center;" href="{INSTALL_URL}">Start with PR Guard AI →</a>
       </div>
       <div class="glass-card" style="--d:4;display:flex;flex-direction:column;">
         <h2>Team (Per Seat)</h2>
-        <div class="price">$12 <span style="font-size:14px;color:var(--muted);font-weight:500;">/ user / mo</span></div>
+        <div class="price" id="teamPrice">$12 <span style="font-size:14px;color:var(--muted);font-weight:500;">/ user / mo</span></div>
         <ul style="flex:1;">
           <li>2,500 base + 500/seat PR reviews / mo</li>
           <li>Organization-wide security enforcement</li>
+          <li>Custom team AI review instructions</li>
           <li>Priority email support</li>
         </ul>
-        <a class="btn" style="margin-top:12px;justify-content:center;" href="{INSTALL_URL}">Install on Organization →</a>
+        <a class="btn" style="margin-top:14px;justify-content:center;" href="{INSTALL_URL}">Install on Organization →</a>
       </div>
     </section>
 
-    <div class="glass-card" style="--d:3;margin-top:24px;">
+    <div class="glass-card" style="--d:3;margin-top:26px;">
       <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;">
         <div>
           <h2 style="margin:0 0 4px;">Optional <code>.prguard.yml</code> in 10 Seconds</h2>
-          <p style="margin:0;">Zero YAML required to run—add this only if you want custom ignore paths or team rules.</p>
+          <p style="margin:0;">Zero YAML required to start—drop this file in your repo root only when you want custom rules.</p>
         </div>
         <button class="btn" id="copyCfgBtn" type="button">Copy .prguard.yml</button>
       </div>
@@ -610,49 +795,243 @@ disable_rules:
 enable_ai: true
 custom_instructions: "Prioritize auth checks and SQL injection safety."</pre>
     </div>
+
+    <h2 class="section-title">Frequently Asked Questions</h2>
+    <details class="faq-item" open>
+      <summary>Does PR Guard AI store my repository code or train AI models?</summary>
+      <p>No. Pull request diffs are scanned strictly in memory and discarded immediately after posting review comments and Check Runs. Customer code is never saved to disk or used to train models.</p>
+    </details>
+    <details class="faq-item">
+      <summary>Do I need to configure GitHub Actions workflows?</summary>
+      <p>No YAML needed—install the GitHub App once in 1 click and every opened or updated Pull Request is guarded automatically.</p>
+    </details>
+    <details class="faq-item">
+      <summary>How do 1-click auto-fixes work?</summary>
+      <p>For deterministic bugs and security fixes (such as <code>shell=False</code>, <code>yaml.safe_load</code>, <code>verify=True</code>, <code>except Exception:</code>, and <code>hashlib.sha256</code>), PR Guard AI posts native GitHub <code>suggestion</code> blocks directly on the diff line so maintainers apply them in one click.</p>
+    </details>
+
+    <div class="glass-card" style="--d:2;margin-top:32px;text-align:center;padding:34px 24px;">
+      <h2 style="font-size:28px;margin:0 0 10px;">Ready to Guard Every Pull Request?</h2>
+      <p style="max-width:56ch;margin:0 auto 20px;">Install PR Guard AI across your personal or organization repositories in seconds—free for up to 50 PRs/month.</p>
+      <div class="cta cta-center">
+        <a class="btn primary" href="{INSTALL_URL}">Install Free on GitHub →</a>
+        <a class="btn" href="docs.html">Read Documentation</a>
+      </div>
+    </div>
     """
-    extra = """
+    extra = f"""
     <script>
-      (function () {
-        const frames = [
-          [
-            '<span style="color:#64e2cb;">$</span> webhook POST /webhook (pull_request.opened)',
-            '<span style="color:#fbbf24;">! [critical]</span> Possible AWS Access Key exposed in diff',
-            '<span style="color:#38bdf8;">! [high]</span> Unsafe subprocess shell=True sink in main.py',
-            '<span style="color:#a7f3d0;">✓ Check Run posted:</span> action_required · 2 findings'
+      (function () {{
+        const apiOrigin = window.location.origin.includes('arunkhatua.me') ? window.location.origin : '{BACKEND_ORIGIN}';
+        const presets = {{
+          secrets: [
+            'diff --git a/worker/deploy.py b/worker/deploy.py',
+            '+++ b/worker/deploy.py',
+            '@@ -10,1 +42,4 @@',
+            '+AWS_KEY = "AKIA1234567890ABCDEF"',
+            '+subprocess.run(cmd, shell=True)',
+            '+def cache_items(items=[]):'
+          ].join('\\n'),
+          yaml: [
+            'diff --git a/api/client.py b/api/client.py',
+            '+++ b/api/client.py',
+            '@@ -5,0 +18,4 @@',
+            '+cfg = yaml.load(raw_payload)',
+            '+resp = requests.get("https://api.internal/health", verify=False)',
+            '+except:',
+            '+    pass'
+          ].join('\\n'),
+          actions: [
+            'diff --git a/.github/workflows/pr.yml b/.github/workflows/pr.yml',
+            '+++ b/.github/workflows/pr.yml',
+            '@@ -1,0 +12,1 @@',
+            '+        run: echo "${{{{ github.event.pull_request.title }}}}"'
+          ].join('\\n'),
+          clean: [
+            'diff --git a/src/math_utils.py b/src/math_utils.py',
+            '+++ b/src/math_utils.py',
+            '@@ -1,0 +1,2 @@',
+            '+def add(a: int, b: int) -> int:',
+            '+    return a + b'
+          ].join('\\n')
+        }};
+
+        const editor = document.getElementById('diffEditor');
+        const resultsEl = document.getElementById('scanResults');
+        const verdictEl = document.getElementById('verdictPill');
+        const runBtn = document.getElementById('runScanBtn');
+
+        function renderFindings(data) {{
+          resultsEl.textContent = '';
+          const findings = data.findings || [];
+          const isCrit = data.conclusion === 'action_required';
+          verdictEl.textContent = isCrit
+            ? 'action_required · ' + findings.length + ' findings'
+            : (findings.length ? 'warning · ' + findings.length + ' findings' : 'success · 0 issues');
+          verdictEl.style.borderColor = isCrit ? 'rgba(251,113,133,0.6)' : 'rgba(100,226,203,0.4)';
+          verdictEl.style.color = isCrit ? '#fda4af' : '#64e2cb';
+
+          if (!findings.length) {{
+            const okBox = document.createElement('div');
+            okBox.className = 'finding-item';
+            okBox.textContent = '✓ No leaked secrets or unsafe sinks detected across +' + (data.stats ? data.stats.additions : 0) + ' added lines.';
+            resultsEl.appendChild(okBox);
+            return;
+          }}
+
+          findings.slice(0, 5).forEach(function (f) {{
+            const card = document.createElement('div');
+            card.className = 'finding-item' + (f.severity === 'critical' ? ' crit' : '');
+            const tag = document.createElement('span');
+            tag.className = 'sev-tag ' + (f.severity === 'critical' ? 'sev-crit' : 'sev-warn');
+            tag.textContent = f.severity + ' · ' + f.file + (f.line ? ':' + f.line : '');
+            const title = document.createElement('div');
+            title.style.fontWeight = '700';
+            title.style.marginTop = '6px';
+            title.textContent = f.title;
+            const rec = document.createElement('div');
+            rec.style.fontSize = '13.5px';
+            rec.style.color = '#c4d9ed';
+            rec.style.marginTop = '4px';
+            rec.textContent = f.recommendation;
+            card.appendChild(tag);
+            card.appendChild(title);
+            card.appendChild(rec);
+
+            if (f.suggestion) {{
+              const patch = document.createElement('div');
+              patch.className = 'patch-box';
+              const codeLine = document.createElement('div');
+              codeLine.textContent = '+ ' + f.suggestion;
+              const applyBtn = document.createElement('button');
+              applyBtn.className = 'tab-btn';
+              applyBtn.type = 'button';
+              applyBtn.style.marginTop = '8px';
+              applyBtn.textContent = 'Apply 1-Click Suggestion';
+              applyBtn.addEventListener('click', function () {{
+                applyBtn.textContent = 'Committed suggestion ✓';
+                applyBtn.classList.add('active');
+              }});
+              patch.appendChild(codeLine);
+              patch.appendChild(applyBtn);
+              card.appendChild(patch);
+            }}
+            resultsEl.appendChild(card);
+          }});
+        }}
+
+        async function runLiveScan() {{
+          runBtn.textContent = 'Scanning...';
+          try {{
+            const res = await fetch(apiOrigin + '/api/demo-scan', {{
+              method: 'POST',
+              headers: {{ 'Content-Type': 'application/json' }},
+              body: JSON.stringify({{ diff: editor.value }})
+            }});
+            if (res.ok) {{
+              renderFindings(await res.json());
+            }}
+          }} catch (_) {{
+            verdictEl.textContent = 'Offline preview';
+          }} finally {{
+            runBtn.textContent = 'Run Live Guard Scan →';
+          }}
+        }}
+
+        document.querySelectorAll('#presetTabs .tab-btn').forEach(function (btn) {{
+          btn.addEventListener('click', function () {{
+            document.querySelectorAll('#presetTabs .tab-btn').forEach(function (b) {{ b.classList.remove('active'); }});
+            btn.classList.add('active');
+            editor.value = presets[btn.dataset.preset] || presets.secrets;
+            runLiveScan();
+          }});
+        }});
+        runBtn.addEventListener('click', runLiveScan);
+        editor.value = presets.secrets;
+        runLiveScan();
+
+        const ruleDetails = {{
+          secrets: [
+            'AWS Access Keys (AKIA... / ASIA...)',
+            'GitHub PAT & App Tokens (ghp_, gho_, github_pat_)',
+            'OpenAI, Anthropic & OpenRouter Keys (sk-...)',
+            'Stripe Live Keys (sk_live_, rk_live_) & Google API Keys',
+            'Hugging Face (hf_), Slack (xox...), Private Key Headers, DB URIs'
           ],
-          [
-            '<span style="color:#64e2cb;">$</span> webhook POST /webhook (marketplace_purchase.purchased)',
-            '<span style="color:#38bdf8;">• Account synced:</span> plan=pro · quota=500/mo · ai=true',
-            '<span style="color:#c4b5fd;">✦ AI Summary:</span> Suggested parameterized SQL query on line 42',
-            '<span style="color:#a7f3d0;">✓ Review posted:</span> success · 142ms'
+          autofix: [
+            'subprocess.*(shell=True) → Auto-suggests shell=False',
+            'yaml.load(data) → Auto-suggests yaml.safe_load(data)',
+            'verify=False TLS bypass → Auto-suggests verify=True',
+            'except: bare handler → Auto-suggests except Exception:',
+            'hashlib.md5/sha1 → Auto-suggests hashlib.sha256'
+          ],
+          security: [
+            'eval() / exec() dynamic code execution & pickle.loads()',
+            'SQL f-string & + concatenation inside .execute()',
+            'DOM XSS sinks (.innerHTML =, dangerouslySetInnerHTML)',
+            'GitHub Actions expression injection in .github/workflows/*',
+            'Missing HTTP timeout= on requests, mutable defaults, breakpoints'
+          ],
+          config: [
+            '.prguard.yml ignore_paths globs (tests/**, *.md)',
+            '.prguard.yml disable_rules for custom team thresholds',
+            'enable_ai toggle + custom_instructions for your stack',
+            'On-demand re-runs via /review or @pr-guard PR comments'
           ]
-        ];
-        let idx = 0;
-        const target = document.getElementById('demoLines');
-        setInterval(function () {
-          idx = (idx + 1) % frames.length;
-          target.innerHTML = frames[idx].map(function (line) {
-            return '<div>' + line + '</div>';
-          }).join('');
-        }, 4200);
+        }};
+        const rulePanel = document.getElementById('rulePanel');
+        function showRuleTab(key) {{
+          rulePanel.textContent = '';
+          const ul = document.createElement('ul');
+          ul.style.margin = '4px 0 0';
+          (ruleDetails[key] || []).forEach(function (item) {{
+            const li = document.createElement('li');
+            li.textContent = item;
+            ul.appendChild(li);
+          }});
+          rulePanel.appendChild(ul);
+        }}
+        document.querySelectorAll('#ruleTabs .tab-btn').forEach(function (btn) {{
+          btn.addEventListener('click', function () {{
+            document.querySelectorAll('#ruleTabs .tab-btn').forEach(function (b) {{ b.classList.remove('active'); }});
+            btn.classList.add('active');
+            showRuleTab(btn.dataset.rule);
+          }});
+        }});
+        showRuleTab('secrets');
+
+        const proPrice = document.getElementById('proPrice');
+        const teamPrice = document.getElementById('teamPrice');
+        document.querySelectorAll('#billingToggle .tab-btn').forEach(function (btn) {{
+          btn.addEventListener('click', function () {{
+            document.querySelectorAll('#billingToggle .tab-btn').forEach(function (b) {{ b.classList.remove('active'); }});
+            btn.classList.add('active');
+            const yearly = btn.dataset.cycle === 'yearly';
+            proPrice.innerHTML = yearly
+              ? '$15.83 <span style="font-size:14px;color:var(--muted);font-weight:500;">/ mo ($190/yr)</span>'
+              : '$19 <span style="font-size:14px;color:var(--muted);font-weight:500;">/ month</span>';
+            teamPrice.innerHTML = yearly
+              ? '$10 <span style="font-size:14px;color:var(--muted);font-weight:500;">/ seat/mo ($120/yr)</span>'
+              : '$12 <span style="font-size:14px;color:var(--muted);font-weight:500;">/ user / mo</span>';
+          }});
+        }});
 
         const copyBtn = document.getElementById('copyCfgBtn');
         const cfgPreview = document.getElementById('cfgPreview');
-        if (copyBtn && cfgPreview && navigator.clipboard) {
-          copyBtn.addEventListener('click', function () {
-            navigator.clipboard.writeText(cfgPreview.textContent).then(function () {
+        if (copyBtn && cfgPreview && navigator.clipboard) {{
+          copyBtn.addEventListener('click', function () {{
+            navigator.clipboard.writeText(cfgPreview.textContent).then(function () {{
               copyBtn.textContent = 'Copied!';
-              setTimeout(function () { copyBtn.textContent = 'Copy .prguard.yml'; }, 1800);
-            });
-          });
-        }
-      })();
+              setTimeout(function () {{ copyBtn.textContent = 'Copy .prguard.yml'; }}, 1800);
+            }});
+          }});
+        }}
+      }})();
     </script>
     """
     return render_page(
-        title="PR Guard AI — Automated Code Review & Secret Guard | Arun LLC",
-        description="GitHub App by Arun LLC for automated PR diff review, secret detection, and static bug checks.",
+        title="PR Guard AI — 1-Click PR Security Guard & AI Code Reviewer | Arun LLC",
+        description="GitHub App for millisecond secret blocking, 1-click Commit Suggestion fixes, Check Run annotations, and AI PR diff review.",
         active_nav="home",
         body_html=body,
         extra_script=extra,
@@ -663,7 +1042,7 @@ def render_setup_page() -> str:
     """Render the 1-Click GitHub App Manifest registration page."""
     body = f"""
     <div class="glass-card" style="--d:0;max-width:820px;margin:0 auto;">
-      <span class="pill"><span class="pill-dot"></span>1-Click GitHub App Manifest</span>
+      <span class="pill"><span class="pill-dot"></span>Self-Hosted Manifest Setup</span>
       <h1>Register PR Guard AI in <span class="grad-text">Arun-LLC</span></h1>
       <p class="lead">Verify your deployed HTTPS backend URL below and click to register the GitHub App inside <strong>Arun-LLC</strong> with automatic webhook callback provisioning.</p>
 
@@ -705,10 +1084,12 @@ def render_setup_page() -> str:
               checks: "write",
               pull_requests: "write",
               contents: "read",
+              issues: "read",
               metadata: "read"
             },
             default_events: [
-              "pull_request"
+              "pull_request",
+              "issue_comment"
             ]
           };
           manifestInput.value = JSON.stringify(manifest);
@@ -722,7 +1103,7 @@ def render_setup_page() -> str:
     """
     return render_page(
         title="1-Click GitHub App Setup — Arun LLC",
-        description="1-Click GitHub App manifest registration for PR Guard AI by Arun LLC.",
+        description="Self-hosted 1-Click GitHub App manifest registration for PR Guard AI.",
         active_nav="setup",
         body_html=body,
         extra_script=extra,
@@ -742,14 +1123,14 @@ def render_docs_page() -> str:
         "custom_instructions: 'Prioritize auth checks and SQL injection safety.'\n"
     )
     body = f"""
-    <div class="glass-card" style="--d:0;max-width:900px;margin:0 auto;">
+    <div class="glass-card" style="--d:0;max-width:920px;margin:0 auto;">
       <span class="pill"><span class="pill-dot"></span>Quickstart &amp; Reference</span>
       <h1><span class="grad-text">Documentation</span> &amp; <code>.prguard.yml</code></h1>
       <p class="lead">Install PR Guard AI in one click with zero GitHub Actions YAML files required.</p>
 
       <h3>1. Install on Any Repository</h3>
       <ol>
-        <li>Open <a href="{INSTALL_URL}">Install PR Guard AI</a> and choose your account/repositories.</li>
+        <li>Open <a href="{INSTALL_URL}">Install PR Guard AI</a> and choose your account or organization repositories.</li>
         <li>Open or update any Pull Request (<code>opened</code>, <code>synchronize</code>, or <code>reopened</code>).</li>
         <li>Review the executive report, line annotations in <strong>Files changed</strong>, and click <strong>Commit suggestion</strong> on inline auto-fixes.</li>
       </ol>
@@ -787,7 +1168,7 @@ def render_support_page() -> str:
       <p id="installDetails" style="margin:0;"></p>
     </div>
 
-    <div class="glass-card" style="--d:0;max-width:860px;margin:0 auto;">
+    <div class="glass-card" style="--d:0;max-width:880px;margin:0 auto;">
       <span class="pill"><span class="pill-dot"></span>Customer Support</span>
       <h1><span class="grad-text">Support</span> &amp; Help</h1>
       <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px;margin:18px 0 24px;">
@@ -836,7 +1217,7 @@ def render_support_page() -> str:
     """
     return render_page(
         title="Support — Arun LLC (PR Guard AI)",
-        description="Support contact, issue tracker, and Marketplace onboarding for PR Guard AI by Arun LLC.",
+        description="Support contact, issue tracker, and onboarding for PR Guard AI by Arun LLC.",
         active_nav="support",
         body_html=body,
         extra_script=extra,
@@ -846,7 +1227,7 @@ def render_support_page() -> str:
 def render_privacy_page() -> str:
     """Render the Privacy Policy page."""
     body = f"""
-    <div class="glass-card" style="--d:0;max-width:860px;margin:0 auto;">
+    <div class="glass-card" style="--d:0;max-width:880px;margin:0 auto;">
       <span class="pill"><span class="pill-dot"></span>Legal &amp; Security</span>
       <h1><span class="grad-text">Privacy Policy</span></h1>
       <p><strong>Effective date:</strong> December 31, 2026 · <strong>Publisher:</strong> Arun LLC</p>
@@ -882,7 +1263,7 @@ def render_privacy_page() -> str:
 def render_terms_page() -> str:
     """Render the Terms of Service page."""
     body = f"""
-    <div class="glass-card" style="--d:0;max-width:860px;margin:0 auto;">
+    <div class="glass-card" style="--d:0;max-width:880px;margin:0 auto;">
       <span class="pill"><span class="pill-dot"></span>Legal Terms</span>
       <h1><span class="grad-text">Terms of Service</span></h1>
       <p><strong>Effective date:</strong> December 31, 2026 · <strong>Publisher:</strong> Arun LLC</p>
