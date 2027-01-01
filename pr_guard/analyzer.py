@@ -351,10 +351,9 @@ def _is_string_formatted_expr(node: ast.AST) -> bool:
         left_str = isinstance(node.left, ast.Constant) and isinstance(node.left.value, str)
         right_str = isinstance(node.right, ast.Constant) and isinstance(node.right.value, str)
         return left_str or right_str or isinstance(node.left, ast.JoinedStr)
-    if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute):
-        if node.func.attr == "format":
-            val = node.func.value
-            return isinstance(val, ast.Constant) and isinstance(val.value, str)
+    if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute) and node.func.attr == "format":
+        val = node.func.value
+        return isinstance(val, ast.Constant) and isinstance(val.value, str)
     return False
 
 
