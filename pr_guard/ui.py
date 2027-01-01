@@ -617,8 +617,8 @@ def render_home_page(*, configured: bool) -> str:
 
     <section class="metrics-strip">
       <div class="metric-box"><div class="metric-val">&lt; 50ms</div><div class="metric-lbl">Deterministic Static &amp; Secret Scan</div></div>
-      <div class="metric-box"><div class="metric-val">23 Rules</div><div class="metric-lbl">10 Secrets + 13 Security/Bug Detectors</div></div>
-      <div class="metric-box"><div class="metric-val">1-Click</div><div class="metric-lbl">GitHub Commit Suggestion Fixes</div></div>
+      <div class="metric-box"><div class="metric-val">36 Rules</div><div class="metric-lbl">15 Secrets + 21 Multi-Lang Security/IaC</div></div>
+      <div class="metric-box"><div class="metric-val">Zero-Spam</div><div class="metric-lbl">Upserted Reports + Mermaid Blast Radius</div></div>
       <div class="metric-box"><div class="metric-val">0 Bytes</div><div class="metric-lbl">Customer Source Code Stored</div></div>
     </section>
 
@@ -635,6 +635,7 @@ def render_home_page(*, configured: bool) -> str:
         <button class="tab-btn active" type="button" data-preset="secrets">Secret Leak + RCE</button>
         <button class="tab-btn" type="button" data-preset="yaml">YAML + TLS + Bare Except</button>
         <button class="tab-btn" type="button" data-preset="actions">GitHub Actions Injection</button>
+        <button class="tab-btn" type="button" data-preset="polyglot">JS / Docker / HTTP</button>
         <button class="tab-btn" type="button" data-preset="clean">Clean Diff</button>
       </div>
 
@@ -660,71 +661,71 @@ def render_home_page(*, configured: bool) -> str:
     <section class="pipeline-grid">
       <div class="glass-card" style="--d:1;">
         <div class="step-num">1</div>
-        <h2>PR Trigger</h2>
-        <p>Runs automatically on <code>opened</code>, <code>synchronize</code>, <code>reopened</code>, or on-demand via <code>/review</code> comments.</p>
+        <h2>PR Trigger &amp; Commands</h2>
+        <p>Runs automatically on <code>opened</code>, <code>synchronize</code>, <code>reopened</code>, Check <em>Re-run</em>, plus <code>/review</code>, <code>/security</code>, <code>/summary</code> &amp; <code>/help</code>.</p>
       </div>
       <div class="glass-card" style="--d:2;">
         <div class="step-num">2</div>
-        <h2>Static &amp; Secret Gate</h2>
-        <p>Scans added diff lines in memory for 10+ token formats and 13 unsafe sinks before hitting any LLM.</p>
+        <h2>36-Rule Multi-Lang Gate</h2>
+        <p>Scans added diff lines in memory for 15 token formats and 21 Python, JS/TS, Go, Actions &amp; Dockerfile risks.</p>
       </div>
       <div class="glass-card" style="--d:3;">
         <div class="step-num">3</div>
         <h2>1-Click Inline Fixes</h2>
-        <p>Posts GitHub <code>suggestion</code> patches &amp; Check Run annotations on exact line numbers inside <em>Files changed</em>.</p>
+        <p>Posts native GitHub <code>suggestion</code> patches &amp; Check Run annotations on exact line numbers inside <em>Files changed</em>.</p>
       </div>
       <div class="glass-card" style="--d:4;">
         <div class="step-num">4</div>
-        <h2>Staff-Grade AI Pass</h2>
-        <p>Pro &amp; Team plans add concise AI bug, race-condition, and edge-case guidance tailored by <code>.prguard.yml</code>.</p>
+        <h2>Zero-Spam Upsert + Graph</h2>
+        <p>Updates one summary comment per PR with a Mermaid blast-radius diagram, test-coverage check, and size badge.</p>
       </div>
     </section>
 
     <h2 class="section-title">Built-In Detection Coverage</h2>
     <div class="glass-card" style="--d:1;">
       <div class="tab-row" id="ruleTabs">
-        <button class="tab-btn active" type="button" data-rule="secrets">Secret Detectors (10)</button>
+        <button class="tab-btn active" type="button" data-rule="secrets">Secret Detectors (15)</button>
         <button class="tab-btn" type="button" data-rule="autofix">1-Click Auto-Fix Rules</button>
-        <button class="tab-btn" type="button" data-rule="security">Injection &amp; Reliability</button>
-        <button class="tab-btn" type="button" data-rule="config">.prguard.yml &amp; AI</button>
+        <button class="tab-btn" type="button" data-rule="security">Python · JS · Go · Docker</button>
+        <button class="tab-btn" type="button" data-rule="config">Commands · Mermaid · YAML</button>
       </div>
       <div id="rulePanel"></div>
     </div>
 
-    <h2 class="section-title">PR Guard AI vs Generic AI Reviewers</h2>
+    <h2 class="section-title">PR Guard AI vs CodeRabbit &amp; Generic AI Bots</h2>
     <div class="glass-card comp-table-wrap" style="--d:2;">
       <table class="comp-table">
         <thead>
           <tr>
             <th>Capability</th>
             <th>PR Guard AI</th>
-            <th>Generic AI PR Bots</th>
+            <th>Generic AI / CodeRabbit</th>
           </tr>
         </thead>
         <tbody>
           <tr>
             <td><strong>1-Click Commit Suggestions</strong></td>
-            <td class="badge-yes">✓ Built-in inline <code>suggestion</code> patches</td>
-            <td>Mostly prose advice</td>
+            <td class="badge-yes">✓ Built-in inline <code>suggestion</code> patches (<code>shell=False</code>, <code>https://</code>, <code>safe_load</code>)</td>
+            <td>Mostly prose advice / slow LLM round-trip</td>
           </tr>
           <tr>
             <td><strong>Deterministic Secret Gate</strong></td>
-            <td class="badge-yes">✓ &lt;50ms Check Run block (10+ key types)</td>
-            <td>Slow / LLM false negatives</td>
+            <td class="badge-yes">✓ &lt;50ms Check Run block (15 key &amp; JWT types)</td>
+            <td>Slow / prone to LLM false negatives</td>
           </tr>
           <tr>
-            <td><strong>Files-Changed Line Annotations</strong></td>
-            <td class="badge-yes">✓ Exact diff hunk line annotations</td>
-            <td>Verbose multi-comment noise</td>
+            <td><strong>Zero-Spam PR Report + Graph</strong></td>
+            <td class="badge-yes">✓ In-place comment upsert + Mermaid blast radius + test guard</td>
+            <td>Verbose multi-comment noise per push</td>
           </tr>
           <tr>
             <td><strong>Code Privacy</strong></td>
             <td class="badge-yes">✓ Strict in-memory diffs · Zero retention</td>
-            <td>External indexing / storage</td>
+            <td>External cloud indexing &amp; retention</td>
           </tr>
           <tr>
-            <td><strong>Config &amp; On-Demand Re-Run</strong></td>
-            <td class="badge-yes">✓ Native <code>.prguard.yml</code> + <code>/review</code> command</td>
+            <td><strong>Commands &amp; Re-Run Control</strong></td>
+            <td class="badge-yes">✓ <code>/review</code>, <code>/security</code>, <code>/summary</code>, <code>/help</code> + Check Re-run</td>
             <td>Requires dashboard setup</td>
           </tr>
         </tbody>
@@ -749,8 +750,8 @@ def render_home_page(*, configured: bool) -> str:
         <ul style="flex:1;">
           <li>50 PR scans / month</li>
           <li>1-click inline fixes &amp; Check Run annotations</li>
-          <li>All 23 secret &amp; security/bug rules</li>
-          <li>Public &amp; private repositories</li>
+          <li>All 36 secret, multi-lang &amp; Docker/IaC rules</li>
+          <li>Mermaid blast-radius graph &amp; test coverage guard</li>
         </ul>
         <a class="btn" style="margin-top:14px;justify-content:center;" href="{INSTALL_URL}">Install Free →</a>
       </div>
@@ -761,7 +762,7 @@ def render_home_page(*, configured: bool) -> str:
         <ul style="flex:1;">
           <li>500 PR reviews / month</li>
           <li>Staff-grade AI bug &amp; edge-case review</li>
-          <li>Custom <code>.prguard.yml</code> + <code>/review</code> triggers</li>
+          <li>Custom <code>.prguard.yml</code> + <code>/review</code> <code>/security</code> <code>/summary</code></li>
           <li>Email support at {SUPPORT_EMAIL}</li>
         </ul>
         <a class="btn primary" style="margin-top:14px;justify-content:center;" href="{INSTALL_URL}">Start with PR Guard AI →</a>
@@ -847,6 +848,18 @@ custom_instructions: "Prioritize auth checks and SQL injection safety."</pre>
             '@@ -1,0 +12,1 @@',
             '+        run: echo "${{{{ github.event.pull_request.title }}}}"'
           ].join('\\n'),
+          polyglot: [
+            'diff --git a/Dockerfile b/Dockerfile',
+            '+++ b/Dockerfile',
+            '@@ -1,0 +1,2 @@',
+            '+USER root',
+            '+RUN curl -sSL http://get.example.com/install.sh | sh',
+            'diff --git a/server/run.js b/server/run.js',
+            '+++ b/server/run.js',
+            '@@ -1,0 +10,2 @@',
+            '+const endpoint = "http://payments.internal/webhook";',
+            '+child_process.exec("rm -rf " + userDir);'
+          ].join('\\n'),
           clean: [
             'diff --git a/src/math_utils.py b/src/math_utils.py',
             '+++ b/src/math_utils.py',
@@ -864,12 +877,21 @@ custom_instructions: "Prioritize auth checks and SQL injection safety."</pre>
         function renderFindings(data) {{
           resultsEl.textContent = '';
           const findings = data.findings || [];
+          const sig = data.signals || null;
           const isCrit = data.conclusion === 'action_required';
+          const sizeTag = sig && sig.size_label ? ' · Size ' + sig.size_label : '';
           verdictEl.textContent = isCrit
-            ? 'action_required · ' + findings.length + ' findings'
-            : (findings.length ? 'warning · ' + findings.length + ' findings' : 'success · 0 issues');
+            ? 'action_required · ' + findings.length + ' findings' + sizeTag
+            : (findings.length ? 'warning · ' + findings.length + ' findings' + sizeTag : 'success · 0 issues' + sizeTag);
           verdictEl.style.borderColor = isCrit ? 'rgba(251,113,133,0.6)' : 'rgba(100,226,203,0.4)';
           verdictEl.style.color = isCrit ? '#fda4af' : '#64e2cb';
+
+          if (sig && sig.has_code_changes && !sig.has_test_changes) {{
+            const cov = document.createElement('div');
+            cov.className = 'finding-item';
+            cov.textContent = 'Test Coverage Guard: code changed across ' + (sig.languages || []).join(', ') + ' without matching test updates.';
+            resultsEl.appendChild(cov);
+          }}
 
           if (!findings.length) {{
             const okBox = document.createElement('div');
@@ -879,7 +901,7 @@ custom_instructions: "Prioritize auth checks and SQL injection safety."</pre>
             return;
           }}
 
-          findings.slice(0, 5).forEach(function (f) {{
+          findings.slice(0, 6).forEach(function (f) {{
             const card = document.createElement('div');
             card.className = 'finding-item' + (f.severity === 'critical' ? ' crit' : '');
             const tag = document.createElement('span');
@@ -952,31 +974,31 @@ custom_instructions: "Prioritize auth checks and SQL injection safety."</pre>
 
         const ruleDetails = {{
           secrets: [
-            'AWS Access Keys (AKIA... / ASIA...)',
-            'GitHub PAT & App Tokens (ghp_, gho_, github_pat_)',
-            'OpenAI, Anthropic & OpenRouter Keys (sk-...)',
-            'Stripe Live Keys (sk_live_, rk_live_) & Google API Keys',
-            'Hugging Face (hf_), Slack (xox...), Private Key Headers, DB URIs'
+            'AWS Access Keys (AKIA... / ASIA...) & Private Key Headers',
+            'GitHub PAT & App Tokens (ghp_, gho_, ghs_, github_pat_)',
+            'OpenAI, Anthropic & OpenRouter Keys (sk-..., sk-ant-...)',
+            'Stripe Live (sk_live_, rk_live_), SendGrid (SG.), Twilio (SK...), npm & PyPI tokens',
+            'Google API (AIza), Hugging Face (hf_), Slack (xox...), DB URIs & hardcoded JWTs'
           ],
           autofix: [
             'subprocess.*(shell=True) → Auto-suggests shell=False',
             'yaml.load(data) → Auto-suggests yaml.safe_load(data)',
             'verify=False TLS bypass → Auto-suggests verify=True',
-            'except: bare handler → Auto-suggests except Exception:',
-            'hashlib.md5/sha1 → Auto-suggests hashlib.sha256'
+            'Plain http:// remote URL → Auto-suggests https://',
+            'except: bare handler → Auto-suggests except Exception: · hashlib.md5/sha1 → hashlib.sha256'
           ],
           security: [
-            'eval() / exec() dynamic code execution & pickle.loads()',
-            'SQL f-string & + concatenation inside .execute()',
-            'DOM XSS sinks (.innerHTML =, dangerouslySetInnerHTML)',
-            'GitHub Actions expression injection in .github/workflows/*',
-            'Missing HTTP timeout= on requests, mutable defaults, breakpoints'
+            'Python: eval()/exec(), os.system(), pickle.loads(), SQL f-string/concat, mutable defaults',
+            'JS / TS: child_process.exec(), new Function(), .innerHTML / dangerouslySetInnerHTML XSS',
+            'Go: exec.Command("sh", "-c", ...) shell command injection',
+            'Docker & CI: Dockerfile USER root, chmod 777, curl | sh, GitHub Actions expression injection',
+            'Reliability: Missing HTTP timeout=, leftover breakpoint()/debugger;'
           ],
           config: [
-            '.prguard.yml ignore_paths globs (tests/**, *.md)',
-            '.prguard.yml disable_rules for custom team thresholds',
-            'enable_ai toggle + custom_instructions for your stack',
-            'On-demand re-runs via /review or @pr-guard PR comments'
+            'Slash commands: /review (@pr-guard), /security, /summary, /help + Check Run Re-run',
+            'Zero-spam PR report upsert (updates existing comment in place via HTML marker)',
+            'Auto Mermaid blast-radius graph, PR size badge (XS–XL) & Test Coverage Guard',
+            '.prguard.yml: ignore_paths globs, disable_rules, enable_ai & custom_instructions'
           ]
         }};
         const rulePanel = document.getElementById('rulePanel');
@@ -1131,22 +1153,25 @@ def render_docs_page() -> str:
       <h3>1. Install on Any Repository</h3>
       <ol>
         <li>Open <a href="{INSTALL_URL}">Install PR Guard AI</a> and choose your account or organization repositories.</li>
-        <li>Open or update any Pull Request (<code>opened</code>, <code>synchronize</code>, or <code>reopened</code>).</li>
-        <li>Review the executive report, line annotations in <strong>Files changed</strong>, and click <strong>Commit suggestion</strong> on inline auto-fixes.</li>
+        <li>Open or update any Pull Request (<code>opened</code>, <code>synchronize</code>, or <code>reopened</code>), or click <strong>Re-run</strong> on a Check Run.</li>
+        <li>Review the upserted executive report with its Mermaid blast-radius graph, test-coverage guard, exact line annotations in <strong>Files changed</strong>, and click <strong>Commit suggestion</strong> on 1-click fixes.</li>
       </ol>
 
-      <h3>2. PR Comment Commands</h3>
+      <h3>2. PR Comment Slash Commands</h3>
       <ul>
-        <li><code>/review</code> or <code>@pr-guard</code> — Re-runs PR Guard AI on demand from any PR comment.</li>
+        <li><code>/review</code> or <code>@pr-guard</code> — Runs the full PR review (report + Mermaid diagram + inline fixes + optional AI pass).</li>
+        <li><code>/security</code> — Posts a focused security audit across secrets, RCE sinks, XSS, TLS, and container/CI risks.</li>
+        <li><code>/summary</code> — Generates a concise walkthrough, size badge, and Mermaid blast-radius graph.</li>
+        <li><code>/help</code> — Replies in the PR with available slash commands and <code>.prguard.yml</code> hints.</li>
       </ul>
 
       <h3>3. Optional Per-Repo Configuration (<code>.prguard.yml</code>)</h3>
       <pre class="manifest-pre">{html.escape(yaml_sample)}</pre>
 
-      <h3>4. What Gets Checked Automatically</h3>
+      <h3>4. What Gets Checked Automatically (36 Rules)</h3>
       <ul>
-        <li><strong>Secrets (Critical → blocks Check Run)</strong>: AWS keys, GitHub tokens, OpenAI/Anthropic keys, Stripe live keys, Google API keys, Hugging Face, Slack, Private Keys, DB URIs with passwords.</li>
-        <li><strong>Security &amp; Reliability (with 1-Click Fixes)</strong>: <code>subprocess(..., shell=True)</code>, <code>yaml.load()</code>, <code>verify=False</code>, <code>hashlib.md5/sha1</code>, bare <code>except:</code>, <code>eval/exec</code>, SQL interpolation, XSS sinks, GitHub Actions script injection, missing <code>timeout=</code>.</li>
+        <li><strong>Secrets (15 Detectors → blocks Check Run)</strong>: AWS keys, GitHub tokens, OpenAI/Anthropic/OpenRouter keys, Stripe live, SendGrid, Twilio, npm, PyPI, Google API, Hugging Face, Slack, Private Keys, DB URIs, and hardcoded JWTs.</li>
+        <li><strong>Multi-Lang Security, IaC &amp; Reliability (21 Rules + 1-Click Fixes)</strong>: <code>subprocess(..., shell=True)</code>, <code>yaml.load()</code>, <code>verify=False</code>, plain <code>http://</code>, <code>hashlib.md5/sha1</code>, bare <code>except:</code>, Python <code>eval/exec/os.system/pickle</code>, JS <code>child_process.exec</code> / <code>new Function</code>, Go <code>exec.Command("sh", "-c")</code>, SQL interpolation, XSS sinks, Dockerfile <code>USER root</code> / <code>chmod 777</code> / <code>curl | sh</code>, GitHub Actions script injection, and missing <code>timeout=</code>.</li>
       </ul>
       <p style="margin-top:20px;font-size:13.5px;color:var(--muted);">Want to self-host the open-source backend? See <a href="{REPO_URL}">GitHub source</a> or <a href="setup.html">self-hosted manifest setup</a>.</p>
     </div>

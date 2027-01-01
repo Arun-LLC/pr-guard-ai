@@ -1,4 +1,4 @@
-"""Static secret/bug scanner, 1-click auto-fix suggestions, and AI diff reviewer."""
+"""Multi-language secret/security/bug scanner, 1-click suggestions, Mermaid diagrams, and AI diff reviewer."""
 
 from __future__ import annotations
 
@@ -10,8 +10,16 @@ from typing import Any
 import httpx
 import yaml
 
+REPORT_MARKER = "<!-- pr-guard-ai-report -->"
 _HUNK_RE = re.compile(r"^@@ -\d+(?:,\d+)? \+(\d+)(?:,\d+)? @@")
-_PLACEHOLDER_RE = re.compile(r"(?i)(example|placeholder|dummy|your[_-]?key|xxxx{3,}|0000{3,})")
+_PLACEHOLDER_RE = re.compile(r"(?i)(example|placeholder|dummy|your[_-]?key|xxxx{3,}|0000{3,}|localhost|127\.0\.0\.1)")
+_NON_PROD_HTTP_RE = re.compile(r"(?i)http://(?:localhost|127\.0\.0\.1|0\.0\.0\.0|w3\.org|schemas\.|example\.)")
+_CODE_EXTS = (".py", ".js", ".jsx", ".ts", ".tsx", ".go", ".rs", ".java", ".rb", ".php")
+_TEST_FILE_RE = re.compile(r"(?i)(?:^|/)(?:tests?|__tests__|spec)/|(?:\.|_)(?:test|spec)\.[a-z0-9]+$")
+_SENSITIVE_FILE_RE = re.compile(
+    r"(?i)(?:^|/)(?:dockerfile|docker-compose.*\.ya?ml|pyproject\.toml|package\.json|requirements.*\.txt|\.env.*)|"
+    r"(?:\.sql|migrations/|\.github/workflows/)"
+)
 
 _SECRET_RULES: tuple[tuple[str, re.Pattern[str]], ...] = (
     ("AWS Access Key", re.compile(r"\b(?:AKIA|ASIA)[0-9A-Z]{16}\b")),
@@ -19,8 +27,13 @@ _SECRET_RULES: tuple[tuple[str, re.Pattern[str]], ...] = (
     ("OpenAI / Anthropic Key", re.compile(r"\bsk-(?:ant-|proj-|or-v1-)?[A-Za-z0-9_-]{32,}\b")),
     ("Stripe Live Key", re.compile(r"\b[sr]k_live_[A-Za-z0-9]{20,}\b")),
     ("Google API Key", re.compile(r"\bAIza[0-9A-Za-z_-]{35}\b")),
+    ("SendGrid API Key", re.compile(r"\bSG\.[A-Za-z0-9_-]{22}\.[A-Za-z0-9_-]{43}\b")),
+    ("Twilio API Key", re.compile(r"\bSK[0-9a-fA-F]{32}\b")),
+    ("npm Access Token", re.compile(r"\bnpm_[A-Za-z0-9]{36}\b")),
+    ("PyPI API Token", re.compile(r"\bpypi-[A-Za-z0-9_-]{50,}\b")),
     ("Hugging Face Token", re.compile(r"\bhf_[A-Za-z0-9]{30,}\b")),
     ("Slack Token", re.compile(r"\bxox[abprs]-[A-Za-z0-9-]{10,}\b")),
+    ("Hardcoded JWT Token", re.compile(r"\beyJ[A-Za-z0-9_-]{12,}\.eyJ[A-Za-z0-9_-]{12,}\.[A-Za-z0-9_-]{12,}\b")),
     ("Private Key Header", re.compile(r"-----BEGIN (?:[A-Z]+ )?PRIVATE KEY-----")),
     (
         "Database Credentials in URI",
@@ -28,7 +41,9 @@ _SECRET_RULES: tuple[tuple[str, re.Pattern[str]], ...] = (
     ),
     (
         "Hardcoded Secret Assignment",
-        re.compile(r"(?i)\b(?:SECRET_KEY|JWT_SECRET|API_SECRET|DB_PASSWORD)\s*=\s*[\"'][A-Za-z0-9_!@#$%^&*+=./-]{16,}[\"']"),
+        re.compile(
+            r"(?i)\b(?:SECRET_KEY|JWT_SECRET|API_SECRET|DB_PASSWORD)\s*=\s*[\"'][A-Za-z0-9_!@#$%^&*+=./-]{16,}[\"']"
+        ),
     ),
 )
 
@@ -60,6 +75,13 @@ def _suggest_sha256(line: str) -> str | None:
     return updated if updated != line else None
 
 
+def _suggest_https_url(line: str) -> str | None:
+    if _NON_PROD_HTTP_RE.search(line):
+        return None
+    updated = re.sub(r"http://", "https://", line, count=1)
+    return updated if updated != line else None
+
+
 @dataclass(frozen=True)
 class _BugRule:
     title: str
@@ -84,6 +106,30 @@ _BUG_RULES: tuple[_BugRule, ...] = (
         recommendation="Pass an argument list with shell=False instead of shell=True.",
         category="security",
         suggester=_suggest_shell_false,
+    ),
+    _BugRule(
+        title="OS command execution via os.system",
+        pattern=re.compile(r"\bos\.system\s*\("),
+        recommendation="Prefer subprocess.run([...], shell=False) over os.system() to avoid shell injection.",
+        category="security",
+    ),
+    _BugRule(
+        title="JS/TS command injection risk",
+        pattern=re.compile(r"\b(?:child_process\.)?exec(?:Sync)?\s*\(\s*(?:`[^`]*\$\{|[^)]*\+)"),
+        recommendation="Use execFile/spawn with an argument array instead of interpolating into exec().",
+        category="security",
+    ),
+    _BugRule(
+        title="Dynamic JS Function constructor",
+        pattern=re.compile(r"\bnew\s+Function\s*\("),
+        recommendation="Avoid new Function() on dynamic strings; it is equivalent to eval().",
+        category="security",
+    ),
+    _BugRule(
+        title="Go shell execution risk",
+        pattern=re.compile(r'\bexec\.Command\s*\(\s*"(?:sh|bash)"\s*,\s*"-c"'),
+        recommendation="Pass the executable and arguments directly to exec.Command instead of wrapping in sh -c.",
+        category="security",
     ),
     _BugRule(
         title="Unsafe pickle deserialization",
@@ -125,11 +171,37 @@ _BUG_RULES: tuple[_BugRule, ...] = (
         category="security",
     ),
     _BugRule(
+        title="Insecure plain HTTP URL",
+        pattern=re.compile(r"http://[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}"),
+        recommendation="Use HTTPS instead of unencrypted HTTP for external endpoints.",
+        category="security",
+        suggester=_suggest_https_url,
+    ),
+    _BugRule(
         title="GitHub Actions script injection risk",
         pattern=re.compile(r"\$\{\{\s*github\.event\.(?:issue|pull_request|comment)\.(?:title|body)"),
         recommendation="Pass untrusted PR/issue fields via an env: variable instead of interpolating directly in run:.",
         category="security",
         file_glob=".github/workflows/*",
+    ),
+    _BugRule(
+        title="Permissive chmod 777",
+        pattern=re.compile(r"\bchmod\s+(?:-R\s+)?777\b"),
+        recommendation="Avoid world-writable permissions (777); grant least-privilege modes such as 750 or 640.",
+        category="security",
+    ),
+    _BugRule(
+        title="Unverified remote pipe-to-shell",
+        pattern=re.compile(r"\b(?:curl|wget)\b[^|\n]+\|\s*(?:sh|bash)\b"),
+        recommendation="Download, verify checksum/signature, and inspect scripts rather than piping curl directly into sh.",
+        category="security",
+    ),
+    _BugRule(
+        title="Container running as root user",
+        pattern=re.compile(r"^\s*USER\s+root\s*$"),
+        recommendation="Run container workloads with a non-root USER for defense-in-depth.",
+        category="security",
+        file_glob="*Dockerfile*",
     ),
     _BugRule(
         title="HTTP call without timeout",
@@ -180,6 +252,14 @@ class DiffStats:
 
 
 @dataclass(frozen=True)
+class PRSignals:
+    size_label: str = "XS"
+    est_minutes: int = 1
+    missing_tests: bool = False
+    sensitive_files: tuple[str, ...] = ()
+
+
+@dataclass(frozen=True)
 class PrGuardConfig:
     ignore_paths: tuple[str, ...] = ()
     disable_rules: tuple[str, ...] = ()
@@ -215,6 +295,45 @@ class ReviewReport:
     ai_summary: str | None
     conclusion: str  # "action_required" | "success"
     stats: DiffStats = field(default_factory=DiffStats)
+    signals: PRSignals = field(default_factory=PRSignals)
+
+
+def classify_pr_size(additions: int, deletions: int = 0) -> tuple[str, int]:
+    """Estimate PR size label (XS..XL) and reviewer time in minutes."""
+    churn = additions + deletions
+    if churn <= 25:
+        return "XS", 2
+    if churn <= 100:
+        return "S", 5
+    if churn <= 300:
+        return "M", 12
+    if churn <= 700:
+        return "L", 25
+    return "XL", 40
+
+
+def detect_pr_signals(stats: DiffStats) -> PRSignals:
+    """Compute test-coverage guard and sensitive-ops alerts from diff statistics."""
+    size_label, est_minutes = classify_pr_size(stats.additions, stats.deletions)
+    prod_additions = 0
+    has_test_changes = False
+    sensitive: list[str] = []
+
+    for path, (adds, _) in stats.file_changes.items():
+        if _SENSITIVE_FILE_RE.search(path):
+            sensitive.append(path)
+        if _TEST_FILE_RE.search(path):
+            has_test_changes = True
+        elif path.lower().endswith(_CODE_EXTS):
+            prod_additions += adds
+
+    missing_tests = prod_additions >= 15 and not has_test_changes
+    return PRSignals(
+        size_label=size_label,
+        est_minutes=est_minutes,
+        missing_tests=missing_tests,
+        sensitive_files=tuple(sensitive[:10]),
+    )
 
 
 def _is_ignored(file_path: str, patterns: tuple[str, ...]) -> bool:
@@ -377,9 +496,10 @@ async def analyze_pull_request(
     config: PrGuardConfig | None = None,
     transport: httpx.AsyncBaseTransport | None = None,
 ) -> ReviewReport:
-    """Run static secret/bug detection, line/suggestion mapping, and optional AI diff review."""
+    """Run static secret/bug detection, line/suggestion mapping, signals, and optional AI diff review."""
     cfg = config or PrGuardConfig()
     findings, stats = scan_unified_diff_with_stats(diff_text, config=cfg)
+    signals = detect_pr_signals(stats)
     ai_allowed = enable_ai if cfg.enable_ai is None else (enable_ai and cfg.enable_ai)
     ai_summary: str | None = None
     if ai_allowed and llm_api_key:
@@ -397,6 +517,7 @@ async def analyze_pull_request(
         ai_summary=ai_summary,
         conclusion="action_required" if has_critical else "success",
         stats=stats,
+        signals=signals,
     )
 
 
@@ -440,20 +561,49 @@ def build_check_annotations(findings: list[Finding], *, limit: int = 50) -> list
     return annotations
 
 
+def build_mermaid_diagram(report: ReviewReport) -> str:
+    """Build a deterministic Mermaid blast-radius diagram of changed files."""
+    if not report.stats.file_changes:
+        return ""
+    lines = ["```mermaid", "flowchart LR", '  PR["Pull Request Diff"]']
+    for idx, (fname, (adds, dels)) in enumerate(list(report.stats.file_changes.items())[:8]):
+        node = f"F{idx}"
+        safe_name = fname.replace('"', "'")
+        lines.append(f'  {node}["{safe_name} (+{adds}/-{dels})"]')
+        lines.append(f"  PR --> {node}")
+    verdict = "Blocked: Secret Found" if report.conclusion == "action_required" else "Guard Passed"
+    lines.append(f'  Gate["{verdict}"]')
+    for idx in range(min(8, len(report.stats.file_changes))):
+        lines.append(f"  F{idx} --> Gate")
+    lines.append("```")
+    return "\n".join(lines)
+
+
 def format_review_markdown(report: ReviewReport, plan_slug: str, used: int, limit: int) -> str:
-    """Render an executive, low-noise PR Guard AI Markdown report."""
+    """Render an executive, low-noise PR Guard AI Markdown report with upsert marker and Mermaid graph."""
     critical_count = sum(1 for f in report.findings if f.severity == "critical")
     warning_count = len(report.findings) - critical_count
     risk_badge = "CRITICAL" if critical_count else ("ELEVATED" if warning_count else "LOW")
 
     lines = [
+        REPORT_MARKER,
         "### PR Guard AI Report",
         "",
-        "| Risk | Files | Diff | Critical | Warnings |",
-        "| --- | --- | --- | --- | --- |",
-        f"| **{risk_badge}** | {report.stats.files_changed} | `+{report.stats.additions} / -{report.stats.deletions}` | {critical_count} | {warning_count} |",
+        "| Risk | Size | Est. Review | Files | Diff | Critical | Warnings |",
+        "| --- | --- | --- | --- | --- | --- | --- |",
+        (
+            f"| **{risk_badge}** | `{report.signals.size_label}` | ~{report.signals.est_minutes} min | "
+            f"{report.stats.files_changed} | `+{report.stats.additions} / -{report.stats.deletions}` | "
+            f"{critical_count} | {warning_count} |"
+        ),
         "",
     ]
+
+    if report.signals.missing_tests:
+        lines.append("- **[TESTS]** Production code changed (`>=15` added lines) without matching test file updates.")
+    if report.signals.sensitive_files:
+        ops_list = ", ".join(f"`{p}`" for p in report.signals.sensitive_files)
+        lines.append(f"- **[OPS/CONFIG]** Sensitive infrastructure/dependency file(s) modified: {ops_list}.")
 
     if not report.findings:
         lines.append("- No secret leaks or high-risk bug patterns found in added lines.")
@@ -465,9 +615,12 @@ def format_review_markdown(report: ReviewReport, plan_slug: str, used: int, limi
             lines.append(f"- **[{badge}]** {loc} — {item.title}: {item.recommendation}{fix_tag}")
 
     if report.stats.file_changes:
-        lines.extend(["", "<details><summary>File blast-radius breakdown</summary>", ""])
+        lines.extend(["", "<details><summary>File blast-radius & Mermaid diagram</summary>", ""])
         for fname, (adds, dels) in list(report.stats.file_changes.items())[:25]:
             lines.append(f"- `{fname}` (`+{adds} / -{dels}`)")
+        mermaid = build_mermaid_diagram(report)
+        if mermaid:
+            lines.extend(["", mermaid])
         lines.extend(["", "</details>"])
 
     if report.ai_summary:
@@ -478,8 +631,59 @@ def format_review_markdown(report: ReviewReport, plan_slug: str, used: int, limi
             "",
             (
                 f"<sub>Plan: `{plan_slug}` · Monthly checks used: `{used}/{limit}` · "
-                "Protected by [PR Guard AI](https://mcp.arunkhatua.me/) (comment `/review` to re-run)</sub>"
+                "Commands: `/review`, `/security`, `/summary`, `/help` · "
+                "[PR Guard AI](https://mcp.arunkhatua.me/)</sub>"
             ),
         ]
     )
     return "\n".join(lines)
+
+
+def format_security_markdown(report: ReviewReport) -> str:
+    """Render a focused security-only report for `/security` triggers."""
+    sec = [f for f in report.findings if f.severity == "critical" or f.category in {"secret", "security"}]
+    lines = ["### PR Guard AI — Focused Security Audit", ""]
+    if not sec:
+        lines.append("- No exposed secrets or security sinks found in added diff lines.")
+    else:
+        for item in sec[:25]:
+            badge = "CRITICAL" if item.severity == "critical" else "SECURITY"
+            loc = f"`{item.file}:{item.line}`" if item.line else f"`{item.file}`"
+            lines.append(f"- **[{badge}]** {loc} — {item.title}: {item.recommendation}")
+    return "\n".join(lines)
+
+
+def format_summary_markdown(report: ReviewReport) -> str:
+    """Render a concise PR walkthrough & Mermaid impact graph for `/summary` triggers."""
+    lines = [
+        "### PR Guard AI — Walkthrough & Blast Radius",
+        "",
+        (
+            f"- **Size**: `{report.signals.size_label}` (~{report.signals.est_minutes} min review) · "
+            f"**Files**: {report.stats.files_changed} (`+{report.stats.additions} / -{report.stats.deletions}`)"
+        ),
+    ]
+    if report.signals.missing_tests:
+        lines.append("- **Test Guard**: Production changes detected without test file updates.")
+    if report.signals.sensitive_files:
+        ops_list = ", ".join(f"`{p}`" for p in report.signals.sensitive_files)
+        lines.append(f"- **Sensitive Files**: {ops_list}")
+    mermaid = build_mermaid_diagram(report)
+    if mermaid:
+        lines.extend(["", mermaid])
+    if report.ai_summary:
+        lines.extend(["", "#### AI Architectural Notes", report.ai_summary])
+    return "\n".join(lines)
+
+
+def format_help_markdown() -> str:
+    """Render PR Guard AI command & .prguard.yml reference for `/help` triggers."""
+    return (
+        "### PR Guard AI Commands & Config\n\n"
+        "- `/review` or `@pr-guard` — Re-run full security, bug, inline auto-fix, and AI review\n"
+        "- `/security` — Run focused secret & security vulnerability audit\n"
+        "- `/summary` — Post PR size estimate, test-guard status, and Mermaid impact diagram\n"
+        "- `/help` — Show this help message\n\n"
+        "Configure per repo with `.prguard.yml` (`ignore_paths`, `disable_rules`, `enable_ai`, `custom_instructions`). "
+        "Docs: https://mcp.arunkhatua.me/docs.html"
+    )

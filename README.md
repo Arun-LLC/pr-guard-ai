@@ -10,45 +10,52 @@ Zero GitHub Actions YAML required. **[Install Free in 1 Click →](https://githu
 
 ---
 
-## Why Developers Pick PR Guard AI Over Noisy AI Reviewers
+## Why Developers Pick PR Guard AI Over CodeRabbit & Noisy AI Bots
 
-| Capability | PR Guard AI | Generic AI PR Bots |
+| Capability | PR Guard AI | Generic AI / CodeRabbit |
 | --- | --- | --- |
-| **1-Click `Commit suggestion` Auto-Fixes** | Built-in inline patches (`shell=False`, `yaml.safe_load`, `verify=True`, `except Exception:`, `sha256`) | Mostly prose suggestions |
-| **Deterministic Secret Blocking** | Sub-second regex + placeholder filtering sets Check Run `action_required` | Slow / prone to LLM false negatives |
-| **Inline Check Run Annotations** | Highlights exact diff lines inside **Files changed** | Summary walls of text |
+| **1-Click `Commit suggestion` Auto-Fixes** | Built-in inline patches (`shell=False`, `yaml.safe_load`, `verify=True`, `except Exception:`, `sha256`, `https://`) | Mostly prose suggestions |
+| **Deterministic Secret Gate (15 Types)** | Sub-second regex + placeholder filtering sets Check Run `action_required` | Slow / prone to LLM false negatives |
+| **Multi-Language & IaC Rules (21 Rules)** | Catches Python, JS/TS (`child_process.exec`, `new Function`), Go (`exec.Command`), GitHub Actions, and Dockerfile (`USER root`, `chmod 777`, `curl \| sh`) risks | Requires heavy cloud indexing |
+| **Zero-Spam Upsert + Mermaid Graph** | Updates one PR report comment in place with a Mermaid blast-radius diagram, PR size badge, and test-coverage guard | Appends verbose multi-comment noise per push |
 | **Code Privacy** | Strict in-memory diff scanning, zero code retention, never trains models | External multi-step indexing |
-| **Per-Repo `.prguard.yml` + `/review`** | Native ignore globs, rule toggles, custom AI prompt & comment triggers | Complex web dashboards |
+| **Slash Commands & `.prguard.yml`** | Native `/review`, `/security`, `/summary`, `/help`, Check Run re-runs, ignore globs & rule toggles | Complex web dashboards |
 | **Free Tier** | **50 PR scans / month** free forever | Limited trial |
 
 ---
 
-## What PR Guard AI Catches Automatically
+## What PR Guard AI Catches Automatically (36 Built-In Rules)
 
-### Critical Secret Leak Rules (Marks Check Run `action_required`)
-- AWS Access Keys (`AKIA...`, `ASIA...`)
+### Critical Secret Leak Rules — 15 Detectors (Marks Check Run `action_required`)
+- AWS Access Keys (`AKIA...`, `ASIA...`) & Private Key Headers (`-----BEGIN ... PRIVATE KEY-----`)
 - GitHub Tokens (`ghp_...`, `gho_...`, `ghs_...`, `github_pat_...`)
 - OpenAI / Anthropic / OpenRouter Keys (`sk-...`, `sk-ant-...`)
-- Stripe Live Keys (`sk_live_...`, `rk_live_...`)
+- Stripe Live Keys (`sk_live_...`, `rk_live_...`), SendGrid (`SG....`), Twilio (`SK...`), npm (`npm_...`), PyPI (`pypi-...`)
 - Google API Keys (`AIza...`), Hugging Face (`hf_...`), Slack (`xox...`)
-- Private Key Headers (`-----BEGIN ... PRIVATE KEY-----`)
-- Database Connection URIs with embedded passwords & hardcoded `SECRET_KEY` / `JWT_SECRET`
+- Database Connection URIs with embedded passwords & hardcoded `SECRET_KEY` / `JWT_SECRET` / JWT tokens (`eyJ...`)
 
-### Security, Reliability & Bug Rules (with 1-Click Inline Suggestions)
+### Multi-Language Security, IaC & Reliability — 21 Rules (with 1-Click Suggestions)
 - `subprocess.*(..., shell=True)` → auto-suggests `shell=False`
 - `yaml.load(...)` without `Loader=` → auto-suggests `yaml.safe_load(...)`
 - `verify=False` TLS bypass → auto-suggests `verify=True`
 - `hashlib.md5` / `hashlib.sha1` → auto-suggests `hashlib.sha256`
 - Bare `except:` → auto-suggests `except Exception:`
-- `eval()` / `exec()`, `pickle.load()`, SQL string concatenation, DOM XSS (`.innerHTML`, `dangerouslySetInnerHTML`)
-- GitHub Actions expression injection in `.github/workflows/*`
+- Plain `http://` remote URLs → auto-suggests `https://`
+- `eval()` / `exec()`, `os.system()`, `pickle.load()`, JS `child_process.exec` / `new Function`, Go `exec.Command("sh", "-c")`, SQL string concatenation, DOM XSS (`.innerHTML`, `dangerouslySetInnerHTML`)
+- Dockerfile risks (`USER root`, `chmod 777`, `curl | sh`) & GitHub Actions expression injection in `.github/workflows/*`
 - Missing HTTP `timeout=` on `requests.*`, mutable Python defaults (`=[]` / `={}`), leftover `breakpoint()` / `debugger;`
 
 ---
 
-## Quick Configuration (`.prguard.yml`)
+## Slash Commands & `.prguard.yml`
 
-Drop an optional `.prguard.yml` at the root of your repository:
+Comment on any PR to trigger targeted modes:
+- `/review` or `@pr-guard` — Full review with executive report, Mermaid blast radius, inline suggestions & optional AI pass
+- `/security` — Focused security audit checklist across secrets and execution sinks
+- `/summary` — Compact walkthrough & Mermaid blast-radius summary
+- `/help` — Lists available PR Guard AI commands and configuration options
+
+Optional `.prguard.yml` at the root of your repository:
 
 ```yaml
 ignore_paths:
@@ -59,8 +66,6 @@ disable_rules:
 enable_ai: true
 custom_instructions: "Prioritize auth checks, SSRF safety, and input validation."
 ```
-
-Comment **`/review`** or **`@pr-guard`** on any PR to re-run analysis on demand.
 
 ---
 

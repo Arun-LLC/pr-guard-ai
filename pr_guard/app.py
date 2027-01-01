@@ -14,11 +14,16 @@ from fastapi.responses import HTMLResponse
 from pydantic import BaseModel, Field
 
 from .analyzer import (
+    REPORT_MARKER,
     PrGuardConfig,
     analyze_pull_request,
     build_check_annotations,
     build_inline_comments,
+    detect_pr_signals,
+    format_help_markdown,
     format_review_markdown,
+    format_security_markdown,
+    format_summary_markdown,
     scan_unified_diff_with_stats,
 )
 from .billing import BillingStore
@@ -36,7 +41,7 @@ from .ui import (
 )
 
 _PR_REVIEW_ACTIONS = frozenset({"opened", "synchronize", "reopened"})
-_REVIEW_TRIGGER_RE = re.compile(r"(?i)(?:^|\s)(?:/review|@pr-guard)\b")
+_COMMAND_TRIGGER_RE = re.compile(r"(?i)(?:^|\s)(/review|/security|/summary|/help|@pr-guard)\b")
 
 
 class DemoScanRequest(BaseModel):
@@ -114,6 +119,7 @@ def create_app(
     async def demo_scan(payload: DemoScanRequest) -> dict[str, Any]:
         normalized = _normalize_demo_diff(payload.diff)
         findings, stats = scan_unified_diff_with_stats(normalized)
+        signals = detect_pr_signals(stats)
         has_critical = any(f.severity == "critical" for f in findings)
         return {
             "conclusion": "action_required" if has_critical else "success",
@@ -121,6 +127,12 @@ def create_app(
                 "files_changed": stats.files_changed,
                 "additions": stats.additions,
                 "deletions": stats.deletions,
+            },
+            "signals": {
+                "size_label": signals.size_label,
+                "est_minutes": signals.est_minutes,
+                "missing_tests": signals.missing_tests,
+                "sensitive_files": list(signals.sensitive_files),
             },
             "findings": [
                 {
@@ -260,6 +272,14 @@ def create_app(
                 "monthly_limit": sub.monthly_limit,
             }
 
+        def _make_gh_client() -> GitHubAppClient:
+            return GitHubAppClient(
+                app_id=cfg.github_app_id,
+                private_key_pem=cfg.github_private_key,
+                api_base=cfg.github_api_base,
+                transport=github_transport,
+            )
+
         async def _run_pr_review(
             *,
             event_name: str,
@@ -267,6 +287,7 @@ def create_app(
             pr_number: int,
             head_sha: str,
             installation_id: int,
+            mode: str = "review",
         ) -> dict[str, Any]:
             owner = repo.get("owner") or {}
             account_id = int(owner.get("id") or 0)
@@ -282,12 +303,7 @@ def create_app(
                 }
 
             repo_full_name = str(repo.get("full_name") or "")
-            gh = GitHubAppClient(
-                app_id=cfg.github_app_id,
-                private_key_pem=cfg.github_private_key,
-                api_base=cfg.github_api_base,
-                transport=github_transport,
-            )
+            gh = _make_gh_client()
             token = await gh.get_installation_token(installation_id)
             diff_text = await gh.fetch_pr_diff(token, repo_full_name, pr_number)
             raw_yaml = await gh.fetch_repo_file(
@@ -297,22 +313,36 @@ def create_app(
 
             report = await analyze_pull_request(
                 diff_text,
-                enable_ai=sub.ai_enabled,
+                enable_ai=(sub.ai_enabled and mode in {"review", "summary"}),
                 llm_api_key=cfg.llm_api_key,
                 llm_base_url=cfg.llm_base_url,
                 llm_model=cfg.llm_model,
                 config=repo_cfg,
                 transport=llm_transport,
             )
-            markdown = format_review_markdown(
-                report,
-                plan_slug=sub.plan_slug,
-                used=sub.used_this_month,
-                limit=sub.monthly_limit,
-            )
-            await gh.post_pr_comment(token, repo_full_name, pr_number, markdown)
 
-            inline_comments = build_inline_comments(report.findings)
+            if mode == "security":
+                markdown = format_security_markdown(report)
+                await gh.post_pr_comment(token, repo_full_name, pr_number, markdown)
+            elif mode == "summary":
+                markdown = format_summary_markdown(report)
+                await gh.post_pr_comment(token, repo_full_name, pr_number, markdown)
+            else:
+                markdown = format_review_markdown(
+                    report,
+                    plan_slug=sub.plan_slug,
+                    used=sub.used_this_month,
+                    limit=sub.monthly_limit,
+                )
+                await gh.upsert_pr_comment(
+                    token,
+                    repo_full_name,
+                    pr_number,
+                    markdown,
+                    marker=REPORT_MARKER,
+                )
+
+            inline_comments = build_inline_comments(report.findings) if mode == "review" else []
             inline_posted = False
             if inline_comments:
                 try:
@@ -334,19 +364,29 @@ def create_app(
                     repo_full_name,
                     head_sha=head_sha,
                     conclusion=report.conclusion,
-                    title=f"PR Guard AI ({len(report.findings)} findings)",
+                    title=f"PR Guard AI ({len(report.findings)} findings · {report.signals.size_label})",
                     summary=markdown,
                     annotations=build_check_annotations(report.findings),
                 )
             return {
                 "ok": True,
                 "event": event_name,
+                "mode": mode,
                 "findings": len(report.findings),
                 "inline_comments": len(inline_comments) if inline_posted else 0,
                 "conclusion": report.conclusion,
                 "tier": sub.tier,
                 "ai_enabled": sub.ai_enabled,
             }
+
+        if x_github_event == "installation":
+            action = str(payload.get("action", ""))
+            if action == "deleted":
+                acct = (payload.get("installation") or {}).get("account") or {}
+                if acct.get("id"):
+                    store.purge_account(int(acct["id"]))
+                return {"ok": True, "event": "installation", "action": "deleted"}
+            return {"ok": True, "ignored": action}
 
         if x_github_event == "pull_request":
             action = str(payload.get("action", ""))
@@ -361,18 +401,48 @@ def create_app(
                 installation_id=int((payload.get("installation") or {}).get("id") or 0),
             )
 
+        if x_github_event == "check_run":
+            action = str(payload.get("action", ""))
+            check_run = payload.get("check_run") or {}
+            prs = check_run.get("pull_requests") or []
+            if action != "rerequested" or not prs:
+                return {"ok": True, "ignored": action}
+            pr_ref = prs[0]
+            return await _run_pr_review(
+                event_name="check_run",
+                repo=payload.get("repository") or {},
+                pr_number=int(pr_ref.get("number") or 0),
+                head_sha=str(check_run.get("head_sha") or (pr_ref.get("head") or {}).get("sha") or ""),
+                installation_id=int((payload.get("installation") or {}).get("id") or 0),
+            )
+
         if x_github_event == "issue_comment":
             action = str(payload.get("action", ""))
             issue = payload.get("issue") or {}
             comment_body = str((payload.get("comment") or {}).get("body") or "")
-            if action != "created" or "pull_request" not in issue or not _REVIEW_TRIGGER_RE.search(comment_body):
+            cmd_match = _COMMAND_TRIGGER_RE.search(comment_body)
+            if action != "created" or "pull_request" not in issue or not cmd_match:
                 return {"ok": True, "ignored": x_github_event}
+
+            cmd = cmd_match.group(1).lower()
+            repo = payload.get("repository") or {}
+            pr_number = int(issue.get("number") or 0)
+            installation_id = int((payload.get("installation") or {}).get("id") or 0)
+
+            if cmd == "/help":
+                gh = _make_gh_client()
+                token = await gh.get_installation_token(installation_id)
+                await gh.post_pr_comment(token, str(repo.get("full_name") or ""), pr_number, format_help_markdown())
+                return {"ok": True, "event": "issue_comment", "mode": "help"}
+
+            mode = "security" if cmd == "/security" else ("summary" if cmd == "/summary" else "review")
             return await _run_pr_review(
                 event_name="issue_comment",
-                repo=payload.get("repository") or {},
-                pr_number=int(issue.get("number") or 0),
+                repo=repo,
+                pr_number=pr_number,
                 head_sha="",
-                installation_id=int((payload.get("installation") or {}).get("id") or 0),
+                installation_id=installation_id,
+                mode=mode,
             )
 
         return {"ok": True, "ignored": x_github_event}

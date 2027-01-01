@@ -105,6 +105,40 @@ class GitHubAppClient:
             resp.raise_for_status()
             return dict(resp.json())
 
+    async def upsert_pr_comment(
+        self,
+        token: str,
+        repo_full_name: str,
+        pr_number: int,
+        body: str,
+        *,
+        marker: str,
+    ) -> dict[str, Any]:
+        headers = {
+            "Authorization": f"token {token}",
+            "Accept": "application/vnd.github+json",
+            "X-GitHub-Api-Version": "2022-11-28",
+        }
+        async with httpx.AsyncClient(timeout=15.0, transport=self.transport) as client:
+            list_resp = await client.get(
+                f"{self.api_base}/repos/{repo_full_name}/issues/{pr_number}/comments",
+                headers=headers,
+                params={"per_page": 50},
+            )
+            if list_resp.status_code == 200:
+                existing = list_resp.json()
+                if isinstance(existing, list):
+                    for item in existing:
+                        if marker in str(item.get("body") or "") and item.get("id"):
+                            patch_resp = await client.patch(
+                                f"{self.api_base}/repos/{repo_full_name}/issues/comments/{item['id']}",
+                                headers=headers,
+                                json={"body": body},
+                            )
+                            if patch_resp.status_code < 400:
+                                return dict(patch_resp.json())
+        return await self.post_pr_comment(token, repo_full_name, pr_number, body)
+
     async def post_pr_review(
         self,
         token: str,

@@ -206,3 +206,12 @@ class BillingStore:
                 (account_id, period),
             )
         return True, self.get_subscription(account_id, default_login)
+
+    def purge_account(self, account_id: int) -> None:
+        """Remove stored subscription and usage rows when an installation is removed."""
+        with self._connect() as conn:
+            conn.execute("DELETE FROM monthly_usage WHERE account_id = ?", (account_id,))
+            conn.execute(
+                "DELETE FROM subscriptions WHERE account_id = ? AND (status = 'cancelled' OR tier = 'free')",
+                (account_id,),
+            )
