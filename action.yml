@@ -1,0 +1,63 @@
+name: "PR Guard AI"
+description: "Scan PR diffs for secrets, multi-lang/supply-chain risks, and Python AST bugs in milliseconds."
+author: "Arun LLC"
+branding:
+  icon: "shield"
+  color: "teal"
+
+inputs:
+  base-ref:
+    description: "Base git ref to diff against (defaults to PR base ref or origin/main)"
+    required: false
+    default: ""
+  config:
+    description: "Optional .prguard.yml path"
+    required: false
+    default: ".prguard.yml"
+  strict:
+    description: "Fail the workflow on warnings as well as critical secrets/bugs"
+    required: false
+    default: "false"
+
+runs:
+  using: "composite"
+  steps:
+    - name: Set up Python
+      uses: actions/setup-python@v5
+      with:
+        python-version: "3.12"
+
+    - name: Install PR Guard AI CLI
+      shell: bash
+      run: python -m pip install --no-cache-dir "${{ github.action_path }}"
+
+    - name: Run PR Guard AI Diff Scan
+      shell: bash
+      env:
+        PR_GUARD_BASE: ${{ inputs.base-ref }}
+        PR_GUARD_CONFIG: ${{ inputs.config }}
+        PR_GUARD_STRICT: ${{ inputs.strict }}
+        DEFAULT_BASE: ${{ github.base_ref }}
+      run: |
+        BASE_TARGET="${PR_GUARD_BASE:-${DEFAULT_BASE:+origin/${DEFAULT_BASE}}}"
+        ARGS=("scan" "--config" "$PR_GUARD_CONFIG")
+        if [ -n "$BASE_TARGET" ]; then
+          git fetch --no-tags --depth=1 origin "${DEFAULT_BASE:-main}" >/dev/null 2>&1 || true
+          ARGS+=("--base" "$BASE_TARGET")
+        fi
+        if [ "$PR_GUARD_STRICT" = "true" ]; then
+          ARGS+=("--strict")
+        fi
+        set +e
+        OUTPUT=$(pr-guard "${ARGS[@]}" 2>&1)
+        STATUS=$?
+        set -e
+        echo "$OUTPUT"
+        {
+          echo "### PR Guard AI Scan Summary"
+          echo ""
+          echo '```text'
+          echo "$OUTPUT"
+          echo '```'
+        } >> "$GITHUB_STEP_SUMMARY"
+        exit "$STATUS"

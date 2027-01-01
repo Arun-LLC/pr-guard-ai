@@ -81,9 +81,27 @@ custom_instructions: "Prioritize auth checks, SSRF safety, and input validation.
 
 ---
 
-## Pre-Commit Hook, Offline CLI & Docker Self-Hosting
+## GitHub Action, Pre-Commit Hook, Offline CLI & Docker Self-Hosting
 
-Run PR Guard AI locally with zero API keys before pushing:
+Run **PR Guard AI** in any repository's CI workflow with zero external keys (`action.yml`):
+
+```yaml
+# .github/workflows/pr-guard.yml
+name: PR Guard AI
+on: [pull_request]
+permissions:
+  contents: read
+jobs:
+  guard:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: Arun-LLC/pr-guard-ai@main
+        with:
+          strict: "false"
+```
+
+Or run locally via `pre-commit` before committing:
 
 ```yaml
 # .pre-commit-config.yaml
@@ -97,7 +115,7 @@ repos:
 Or run the CLI directly / self-host with Docker:
 
 ```bash
-pip install -e ".[dev]"
+pip install pr-guard-ai   # or pip install -e ".[dev]"
 pr-guard scan --staged
 docker compose up -d
 ruff check .

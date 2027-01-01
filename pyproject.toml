@@ -4,11 +4,30 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "pr-guard-ai"
-version = "0.1.0"
-description = "GitHub App and GitHub Marketplace backend for automated PR secret, bug, and AI diff review"
+version = "0.2.0"
+description = "Zero-key deterministic AST, secret-gate, supply-chain & AI PR review GitHub App and CLI"
 readme = "README.md"
 requires-python = ">=3.11"
 license = "Apache-2.0"
+authors = [{ name = "Arun LLC", email = "support@arunkhatua.me" }]
+keywords = [
+    "github-app",
+    "code-review",
+    "static-analysis",
+    "ast",
+    "security",
+    "secrets-detection",
+    "pre-commit",
+]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: Developers",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Topic :: Security",
+    "Topic :: Software Development :: Quality Assurance",
+]
 dependencies = [
     "fastapi>=0.115.0,<1.0.0",
     "uvicorn[standard]>=0.32.0,<1.0.0",
@@ -16,7 +35,14 @@ dependencies = [
     "PyJWT>=2.9.0,<3.0.0",
     "cryptography>=43.0.0,<47.0.0",
     "pydantic>=2.9.0,<3.0.0",
+    "PyYAML>=6.0,<7.0",
 ]
+
+[project.urls]
+Homepage = "https://mcp.arunkhatua.me/"
+Documentation = "https://mcp.arunkhatua.me/docs.html"
+Repository = "https://github.com/Arun-LLC/pr-guard-ai"
+Issues = "https://github.com/Arun-LLC/pr-guard-ai/issues"
 
 [project.scripts]
 pr-guard = "pr_guard.cli:main"
@@ -27,6 +53,9 @@ dev = [
     "pytest-asyncio>=0.24.0",
     "ruff>=0.8.0",
 ]
+
+[tool.setuptools.packages.find]
+include = ["pr_guard*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
