@@ -332,6 +332,30 @@ pre.manifest-pre {
   font-size: 13px;
   color: #c8daec;
 }
+.comp-table-wrap {
+  overflow-x: auto;
+}
+table.comp-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14.5px;
+}
+table.comp-table th, table.comp-table td {
+  padding: 12px 14px;
+  text-align: left;
+  border-bottom: 1px solid rgba(148, 210, 255, 0.12);
+}
+table.comp-table th {
+  color: #eef6ff;
+  font-weight: 700;
+}
+table.comp-table td {
+  color: #c4d9ed;
+}
+.badge-yes {
+  color: var(--accent);
+  font-weight: 700;
+}
 footer.glass-footer {
   margin-top: 48px;
   padding: 18px 22px;
@@ -495,37 +519,97 @@ def render_home_page(*, configured: bool) -> str:
       </div>
     </section>
 
+    <h2 class="section-title">PR Guard AI vs Generic AI Reviewers</h2>
+    <div class="glass-card comp-table-wrap" style="--d:2;">
+      <table class="comp-table">
+        <thead>
+          <tr>
+            <th>Capability</th>
+            <th>PR Guard AI</th>
+            <th>Generic AI PR Bots</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>1-Click Commit Suggestions</strong></td>
+            <td class="badge-yes">✓ Built-in inline <code>suggestion</code> patches</td>
+            <td>Prose advice only</td>
+          </tr>
+          <tr>
+            <td><strong>Deterministic Secret Gate</strong></td>
+            <td class="badge-yes">✓ Millisecond Check Run block (10+ key types)</td>
+            <td>Slow / LLM-dependent</td>
+          </tr>
+          <tr>
+            <td><strong>Files-Changed Line Annotations</strong></td>
+            <td class="badge-yes">✓ Exact diff hunk line annotations</td>
+            <td>Verbose multi-comment noise</td>
+          </tr>
+          <tr>
+            <td><strong>Code Privacy</strong></td>
+            <td class="badge-yes">✓ Strict in-memory diffs · Zero retention</td>
+            <td>External indexing / storage</td>
+          </tr>
+          <tr>
+            <td><strong>Config &amp; On-Demand Re-Run</strong></td>
+            <td class="badge-yes">✓ Native <code>.prguard.yml</code> + <code>/review</code> command</td>
+            <td>Requires dashboard setup</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
     <h2 class="section-title" id="plans">Marketplace Plans</h2>
     <section class="grid-3">
-      <div class="glass-card" style="--d:2;">
+      <div class="glass-card" style="--d:2;display:flex;flex-direction:column;">
         <h2>Free</h2>
         <div class="price">$0 <span style="font-size:14px;color:var(--muted);font-weight:500;">/ month</span></div>
-        <ul>
+        <ul style="flex:1;">
           <li>50 PR scans / month</li>
           <li>1-click inline fixes &amp; Check Run annotations</li>
           <li>Public &amp; private repositories</li>
         </ul>
+        <a class="btn" style="margin-top:12px;justify-content:center;" href="{INSTALL_URL}">Install Free →</a>
       </div>
-      <div class="glass-card" style="--d:3;border-color:rgba(100,226,203,0.42);">
-        <span class="pill" style="margin-bottom:10px;">Most Popular</span>
+      <div class="glass-card" style="--d:3;display:flex;flex-direction:column;border-color:rgba(100,226,203,0.42);">
+        <span class="pill" style="margin-bottom:10px;align-self:flex-start;">Most Popular</span>
         <h2>Pro</h2>
         <div class="price">$19 <span style="font-size:14px;color:var(--muted);font-weight:500;">/ month</span></div>
-        <ul>
+        <ul style="flex:1;">
           <li>500 PR reviews / month</li>
           <li>Staff-grade AI bug &amp; edge-case review</li>
           <li>Custom <code>.prguard.yml</code> + <code>/review</code> triggers</li>
         </ul>
+        <a class="btn primary" style="margin-top:12px;justify-content:center;" href="{INSTALL_URL}">Start with PR Guard AI →</a>
       </div>
-      <div class="glass-card" style="--d:4;">
+      <div class="glass-card" style="--d:4;display:flex;flex-direction:column;">
         <h2>Team (Per Seat)</h2>
         <div class="price">$12 <span style="font-size:14px;color:var(--muted);font-weight:500;">/ user / mo</span></div>
-        <ul>
+        <ul style="flex:1;">
           <li>2,500 base + 500/seat PR reviews / mo</li>
           <li>Organization-wide security enforcement</li>
           <li>Priority email support</li>
         </ul>
+        <a class="btn" style="margin-top:12px;justify-content:center;" href="{INSTALL_URL}">Install on Organization →</a>
       </div>
     </section>
+
+    <div class="glass-card" style="--d:3;margin-top:24px;">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;">
+        <div>
+          <h2 style="margin:0 0 4px;">Optional <code>.prguard.yml</code> in 10 Seconds</h2>
+          <p style="margin:0;">Zero YAML required to run—add this only if you want custom ignore paths or team rules.</p>
+        </div>
+        <button class="btn" id="copyCfgBtn" type="button">Copy .prguard.yml</button>
+      </div>
+      <pre class="manifest-pre" id="cfgPreview" style="margin-top:14px;margin-bottom:0;">ignore_paths:
+  - "tests/**"
+  - "docs/**"
+disable_rules:
+  - "Bare except clause"
+enable_ai: true
+custom_instructions: "Prioritize auth checks and SQL injection safety."</pre>
+    </div>
     """
     extra = """
     <script>
@@ -552,6 +636,17 @@ def render_home_page(*, configured: bool) -> str:
             return '<div>' + line + '</div>';
           }).join('');
         }, 4200);
+
+        const copyBtn = document.getElementById('copyCfgBtn');
+        const cfgPreview = document.getElementById('cfgPreview');
+        if (copyBtn && cfgPreview && navigator.clipboard) {
+          copyBtn.addEventListener('click', function () {
+            navigator.clipboard.writeText(cfgPreview.textContent).then(function () {
+              copyBtn.textContent = 'Copied!';
+              setTimeout(function () { copyBtn.textContent = 'Copy .prguard.yml'; }, 1800);
+            });
+          });
+        }
       })();
     </script>
     """
