@@ -5,7 +5,6 @@ from __future__ import annotations
 import argparse
 import json
 import subprocess
-import sys
 from pathlib import Path
 
 from .analyzer import PrGuardConfig, detect_pr_signals, scan_unified_diff_with_stats
