@@ -701,9 +701,9 @@ def test_comment_upsert_commands_and_check_rerun(tmp_path: Path) -> None:
         assert resp.status_code == 200
         assert resp.json()["mode"] == cmd.lstrip("/")
 
-    assert len(patched_comments) == 2
-    assert "Focused Security Audit" in patched_comments[0]["body"]
-    assert "Walkthrough & Blast Radius" in patched_comments[1]["body"]
+    assert len(posted_comments) == 2
+    assert "Focused Security Audit" in posted_comments[0]["body"]
+    assert "Walkthrough & Blast Radius" in posted_comments[1]["body"]
 
     help_body = json.dumps(
         {
@@ -721,7 +721,7 @@ def test_comment_upsert_commands_and_check_rerun(tmp_path: Path) -> None:
     )
     assert r_help.status_code == 200
     assert r_help.json()["mode"] == "help"
-    assert len(posted_comments) == 1
+    assert len(posted_comments) == 3
 
     rerun_body = json.dumps(
         {
@@ -739,6 +739,8 @@ def test_comment_upsert_commands_and_check_rerun(tmp_path: Path) -> None:
     assert r_rerun.status_code == 200
     assert r_rerun.json()["event"] == "check_run"
     assert r_rerun.json()["findings"] == 1
+    assert len(patched_comments) == 1
+    assert "PR Guard AI Report" in patched_comments[0]["body"]
 
 
 def test_installation_deleted_purges_account(tmp_path: Path) -> None:
