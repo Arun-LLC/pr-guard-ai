@@ -906,6 +906,170 @@ def test_webhook_full_source_ast_ignores_untouched_lines(tmp_path: Path) -> None
     assert ann[0]["start_line"] == 7
 
 
+def test_supply_chain_rules_auto_labels_learnings_and_thread_replies(tmp_path: Path) -> None:
+    secret = "wh-secret"
+    posted_labels: list[dict] = []
+    thread_replies: list[dict] = []
+    posted_comments: list[dict] = []
+
+    supply_diff = (
+        "diff --git a/Dockerfile b/Dockerfile\n"
+        "+++ b/Dockerfile\n"
+        "@@ -1,0 +1,1 @@\n"
+        "+FROM ubuntu:latest\n"
+        "diff --git a/package.json b/package.json\n"
+        "+++ b/package.json\n"
+        "@@ -1,0 +4,1 @@\n"
+        '+    "left-pad": "*"\n'
+        "diff --git a/.github/workflows/ci.yml b/.github/workflows/ci.yml\n"
+        "+++ b/.github/workflows/ci.yml\n"
+        "@@ -1,0 +8,1 @@\n"
+        "+      - uses: thirdparty/setup@main\n"
+        "diff --git a/web/tls.js b/web/tls.js\n"
+        "+++ b/web/tls.js\n"
+        "@@ -1,0 +2,2 @@\n"
+        "+const agent = { rejectUnauthorized: false };\n"
+        "+<<<<<<< HEAD\n"
+    )
+    findings = scan_unified_diff(supply_diff)
+    titles = {f.title for f in findings}
+    assert "Unpinned Dockerfile base image" in titles
+    assert "Unpinned package.json dependency" in titles
+    assert "Mutable branch ref in GitHub Action" in titles
+    assert "Node TLS verification disabled" in titles
+    assert "Git conflict marker committed" in titles
+    assert any(f.suggestion and "rejectUnauthorized: true" in f.suggestion for f in findings)
+
+    def gh_handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/app/installations/77/access_tokens":
+            return httpx.Response(201, json={"token": "inst-tok"})
+        if request.url.path == "/repos/acme/sec/pulls/12":
+            return httpx.Response(200, text=supply_diff)
+        if request.url.path == "/repos/acme/sec/contents/.prguard.yml":
+            return httpx.Response(404)
+        if request.url.path == "/repos/acme/sec/issues/12/comments":
+            if request.method == "GET":
+                return httpx.Response(200, json=[])
+            posted_comments.append(json.loads(request.content))
+            return httpx.Response(201, json={"id": 300})
+        if request.url.path == "/repos/acme/sec/issues/12/labels":
+            posted_labels.append(json.loads(request.content))
+            return httpx.Response(200, json=[{"name": "security-risk"}])
+        if request.url.path == "/repos/acme/sec/pulls/12/reviews":
+            return httpx.Response(201, json={"id": 301})
+        if request.url.path == "/repos/acme/sec/check-runs":
+            return httpx.Response(201, json={"id": 302})
+        if request.url.path == "/repos/acme/sec/pulls/12/comments/555/replies":
+            thread_replies.append(json.loads(request.content))
+            return httpx.Response(201, json={"id": 303})
+        return httpx.Response(404)
+
+    cfg = Settings(
+        github_app_id="555",
+        github_private_key=_generate_test_rsa_pem(),
+        github_webhook_secret=secret,
+        database_path=str(tmp_path / "db.sqlite"),
+        llm_api_key="",
+        llm_base_url="https://api.openai.com/v1",
+        llm_model="gpt-4o-mini",
+    )
+    app = create_app(cfg, github_transport=httpx.MockTransport(gh_handler))
+    client = TestClient(app)
+
+    pr_body = json.dumps(
+        {
+            "action": "opened",
+            "installation": {"id": 77},
+            "repository": {"full_name": "acme/sec", "owner": {"id": 999, "login": "acme"}},
+            "pull_request": {"number": 12, "head": {"sha": "sha12"}},
+        }
+    ).encode("utf-8")
+    r_pr = client.post(
+        "/webhook",
+        content=pr_body,
+        headers={"X-GitHub-Event": "pull_request", "X-Hub-Signature-256": _sign(pr_body, secret)},
+    )
+    assert r_pr.status_code == 200
+    assert "security-risk" in r_pr.json()["labels"]
+    assert "security-risk" in posted_labels[0]["labels"]
+
+    thread_body = json.dumps(
+        {
+            "action": "created",
+            "installation": {"id": 77},
+            "repository": {"full_name": "acme/sec", "owner": {"id": 999, "login": "acme"}},
+            "pull_request": {"number": 12},
+            "comment": {
+                "id": 555,
+                "path": "web/tls.js",
+                "diff_hunk": "+const agent = { rejectUnauthorized: false };",
+                "body": "@pr-guard why is this flagged?",
+                "user": {"type": "User"},
+            },
+        }
+    ).encode("utf-8")
+    r_thread = client.post(
+        "/webhook",
+        content=thread_body,
+        headers={
+            "X-GitHub-Event": "pull_request_review_comment",
+            "X-Hub-Signature-256": _sign(thread_body, secret),
+        },
+    )
+    assert r_thread.status_code == 200
+    assert "Node TLS verification disabled" in thread_replies[0]["body"]
+
+    learn_body = json.dumps(
+        {
+            "action": "created",
+            "installation": {"id": 77},
+            "repository": {"full_name": "acme/sec", "owner": {"id": 999, "login": "acme"}},
+            "issue": {"number": 12, "pull_request": {"url": "https://api.github.com/repos/acme/sec/pulls/12"}},
+            "comment": {"body": "/learn disable Unpinned Dockerfile base image"},
+        }
+    ).encode("utf-8")
+    r_learn = client.post(
+        "/webhook",
+        content=learn_body,
+        headers={"X-GitHub-Event": "issue_comment", "X-Hub-Signature-256": _sign(learn_body, secret)},
+    )
+    assert r_learn.status_code == 200
+    assert r_learn.json()["mode"] == "learn"
+    assert "Unpinned Dockerfile base image" in app.state.billing.list_repo_learnings("acme/sec")[0]
+
+    explain_body = json.dumps(
+        {
+            "action": "created",
+            "installation": {"id": 77},
+            "repository": {"full_name": "acme/sec", "owner": {"id": 999, "login": "acme"}},
+            "issue": {"number": 12, "pull_request": {"url": "https://api.github.com/repos/acme/sec/pulls/12"}},
+            "comment": {"body": "/explain"},
+        }
+    ).encode("utf-8")
+    r_explain = client.post(
+        "/webhook",
+        content=explain_body,
+        headers={"X-GitHub-Event": "issue_comment", "X-Hub-Signature-256": _sign(explain_body, secret)},
+    )
+    assert r_explain.status_code == 200
+    assert r_explain.json()["mode"] == "explain"
+    assert r_explain.json()["findings"] == 4  # 1 disabled via /learn!
+    assert "Code Walkthrough & AST Breakdown" in posted_comments[-1]["body"]
+
+
+def test_offline_cli_scanner(tmp_path: Path) -> None:
+    from pr_guard.cli import run_cli
+
+    bad_patch = tmp_path / "bad.diff"
+    bad_patch.write_text("+++ b/app.py\n+<<<<<<< HEAD\n", encoding="utf-8")
+    assert run_cli(["scan", "--diff-file", str(bad_patch), "--json"]) == 1
+
+    clean_patch = tmp_path / "clean.diff"
+    clean_patch.write_text("+++ b/ok.py\n+def ok() -> int:\n+    return 1\n", encoding="utf-8")
+    assert run_cli(["scan", "--diff-file", str(clean_patch), "--strict"]) == 0
+
+
+
 
 
 

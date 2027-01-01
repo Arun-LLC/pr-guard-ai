@@ -617,8 +617,8 @@ def render_home_page(*, configured: bool) -> str:
 
     <section class="metrics-strip">
       <div class="metric-box"><div class="metric-val">&lt; 50ms</div><div class="metric-lbl">Static + Deterministic AST Scan</div></div>
-      <div class="metric-box"><div class="metric-val">42 Rules</div><div class="metric-lbl">15 Secrets + 21 Multi-Lang + 6 AST</div></div>
-      <div class="metric-box"><div class="metric-val">Zero-Key</div><div class="metric-lbl">AST Taint &amp; Symbol Blast Radius</div></div>
+      <div class="metric-box"><div class="metric-val">47 Rules</div><div class="metric-lbl">15 Secrets + 26 Multi-Lang/Supply-Chain + 6 AST</div></div>
+      <div class="metric-box"><div class="metric-val">Auto-Label</div><div class="metric-lbl">Thread Replies · Learnings · Pre-Commit</div></div>
       <div class="metric-box"><div class="metric-val">0 Bytes</div><div class="metric-lbl">Customer Source Code Stored</div></div>
     </section>
 
@@ -636,7 +636,7 @@ def render_home_page(*, configured: bool) -> str:
         <button class="tab-btn" type="button" data-preset="ast">Python AST Bugs</button>
         <button class="tab-btn" type="button" data-preset="yaml">YAML + TLS + Bare Except</button>
         <button class="tab-btn" type="button" data-preset="actions">GitHub Actions Injection</button>
-        <button class="tab-btn" type="button" data-preset="polyglot">JS / Docker / HTTP</button>
+        <button class="tab-btn" type="button" data-preset="polyglot">JS / Docker / Supply-Chain</button>
         <button class="tab-btn" type="button" data-preset="clean">Clean Diff</button>
       </div>
 
@@ -658,27 +658,27 @@ def render_home_page(*, configured: bool) -> str:
     </div>
 
     <h2 class="section-title">How Every Pull Request Is Guarded</h2>
-    <p class="section-sub">Fast, quiet, and actionable from commit push to merge.</p>
+    <p class="section-sub">Fast, quiet, and actionable from local pre-commit to GitHub merge.</p>
     <section class="pipeline-grid">
       <div class="glass-card" style="--d:1;">
         <div class="step-num">1</div>
-        <h2>PR Trigger &amp; Commands</h2>
-        <p>Runs automatically on <code>opened</code>, <code>synchronize</code>, <code>reopened</code>, Check <em>Re-run</em>, plus <code>/review</code>, <code>/security</code>, <code>/summary</code> &amp; <code>/help</code>.</p>
+        <h2>PR, Thread &amp; CLI Triggers</h2>
+        <p>Auto-runs on PRs, Check <em>Re-run</em>, inline thread replies (<code>@pr-guard</code>), slash commands (<code>/review</code>, <code>/explain</code>, <code>/security</code>, <code>/summary</code>, <code>/learn</code>), or offline via <code>pre-commit</code>.</p>
       </div>
       <div class="glass-card" style="--d:2;">
         <div class="step-num">2</div>
-        <h2>42-Rule + AST Engine</h2>
-        <p>Scans diffs + Python ASTs in memory for 15 token formats, 21 multi-lang sinks, and 6 structural AST bugs without an LLM key.</p>
+        <h2>47-Rule + AST Engine</h2>
+        <p>Scans diffs + Python ASTs in memory for 15 secrets, 26 multi-lang/supply-chain/conflict risks, and 6 AST structural bugs without an LLM key.</p>
       </div>
       <div class="glass-card" style="--d:3;">
         <div class="step-num">3</div>
-        <h2>1-Click Inline Fixes</h2>
-        <p>Posts native GitHub <code>suggestion</code> patches &amp; Check Run annotations on exact line numbers inside <em>Files changed</em>.</p>
+        <h2>1-Click Fixes &amp; Auto-Labels</h2>
+        <p>Posts native GitHub <code>suggestion</code> patches, Check annotations, and automatic PR labels (<code>size/XS..XL</code>, <code>security-risk</code>, <code>needs-tests</code>).</p>
       </div>
       <div class="glass-card" style="--d:4;">
         <div class="step-num">4</div>
-        <h2>Symbol Graph + Upsert</h2>
-        <p>Updates one summary comment per PR with a function-level Mermaid blast-radius graph, test guard, and size badge.</p>
+        <h2>Symbol Graph + Learnings</h2>
+        <p>Upserts one executive comment per PR with a function Mermaid graph and respects repo <code>/learn</code> rules &amp; <code>.prguard.yml</code>.</p>
       </div>
     </section>
 
@@ -688,8 +688,8 @@ def render_home_page(*, configured: bool) -> str:
         <button class="tab-btn active" type="button" data-rule="secrets">Secret Detectors (15)</button>
         <button class="tab-btn" type="button" data-rule="ast">Deterministic AST (6)</button>
         <button class="tab-btn" type="button" data-rule="autofix">1-Click Auto-Fix Rules</button>
-        <button class="tab-btn" type="button" data-rule="security">Python · JS · Go · Docker</button>
-        <button class="tab-btn" type="button" data-rule="config">Commands · Mermaid · YAML</button>
+        <button class="tab-btn" type="button" data-rule="security">Supply-Chain · JS · Go · Docker</button>
+        <button class="tab-btn" type="button" data-rule="config">Labels · Thread Q&amp;A · CLI</button>
       </div>
       <div id="rulePanel"></div>
     </div>
@@ -707,28 +707,28 @@ def render_home_page(*, configured: bool) -> str:
         <tbody>
           <tr>
             <td><strong>Zero-Key AST + Secret Gate</strong></td>
-            <td class="badge-yes">✓ &lt;50ms 42-rule + AST taint/dead-code scan with no LLM API cost</td>
+            <td class="badge-yes">✓ &lt;50ms 47-rule + AST taint/dead-code scan with no LLM API cost</td>
             <td>3-minute LLM pipeline / paid tier for security gating</td>
           </tr>
           <tr>
-            <td><strong>1-Click Commit Suggestions</strong></td>
-            <td class="badge-yes">✓ Built-in inline <code>suggestion</code> patches (<code>shell=False</code>, <code>https://</code>, <code>safe_load</code>)</td>
-            <td>Mostly prose advice / slow LLM round-trip</td>
+            <td><strong>Auto PR Labels &amp; Supply-Chain Guard</strong></td>
+            <td class="badge-yes">✓ Auto-applies <code>size/*</code>, <code>security-risk</code>, <code>needs-tests</code> + catches conflict markers &amp; unpinned deps</td>
+            <td>Manual setup or missing pre-commit guard</td>
           </tr>
           <tr>
-            <td><strong>Symbol Blast Radius + Zero Spam</strong></td>
-            <td class="badge-yes">✓ In-place comment upsert + AST function Mermaid graph + test guard</td>
-            <td>Verbose multi-comment noise per push</td>
+            <td><strong>1-Click Fixes + Thread Replies + Learnings</strong></td>
+            <td class="badge-yes">✓ Inline <code>suggestion</code> patches + <code>@pr-guard</code> thread Q&amp;A + <code>/learn</code> repo memory</td>
+            <td>Paid seats for interactive workflows</td>
+          </tr>
+          <tr>
+            <td><strong>Offline CLI, Pre-Commit &amp; Docker</strong></td>
+            <td class="badge-yes">✓ Free <code>pr-guard scan</code> CLI, <code>.pre-commit-hooks.yaml</code> &amp; self-host <code>Dockerfile</code></td>
+            <td>Enterprise-only self-hosting</td>
           </tr>
           <tr>
             <td><strong>Code Privacy</strong></td>
-            <td class="badge-yes">✓ Strict in-memory diffs · Zero retention · Self-hostable</td>
+            <td class="badge-yes">✓ Strict in-memory diffs · Zero retention</td>
             <td>Closed SaaS cloud processing</td>
-          </tr>
-          <tr>
-            <td><strong>Commands &amp; Re-Run Control</strong></td>
-            <td class="badge-yes">✓ <code>/review</code>, <code>/security</code>, <code>/summary</code>, <code>/help</code> + Check Re-run</td>
-            <td>Requires dashboard setup</td>
           </tr>
         </tbody>
       </table>
@@ -751,9 +751,9 @@ def render_home_page(*, configured: bool) -> str:
         <div class="price">$0 <span style="font-size:14px;color:var(--muted);font-weight:500;">/ month</span></div>
         <ul style="flex:1;">
           <li>50 PR scans / month</li>
-          <li>1-click inline fixes &amp; Check Run annotations</li>
-          <li>All 42 secret, multi-lang, IaC &amp; AST rules</li>
-          <li>AST symbol Mermaid graph &amp; test coverage guard</li>
+          <li>1-click inline fixes, Auto-Labels &amp; Check runs</li>
+          <li>All 47 secret, multi-lang, supply-chain &amp; AST rules</li>
+          <li>AST symbol Mermaid graph, thread Q&amp;A &amp; offline CLI</li>
         </ul>
         <a class="btn" style="margin-top:14px;justify-content:center;" href="{INSTALL_URL}">Install Free →</a>
       </div>
@@ -871,14 +871,19 @@ custom_instructions: "Prioritize auth checks and SQL injection safety."</pre>
           polyglot: [
             'diff --git a/Dockerfile b/Dockerfile',
             '+++ b/Dockerfile',
-            '@@ -1,0 +1,2 @@',
+            '@@ -1,0 +1,3 @@',
+            '+FROM ubuntu:latest',
             '+USER root',
             '+RUN curl -sSL http://get.example.com/install.sh | sh',
             'diff --git a/server/run.js b/server/run.js',
             '+++ b/server/run.js',
             '@@ -1,0 +10,2 @@',
-            '+const endpoint = "http://payments.internal/webhook";',
-            '+child_process.exec("rm -rf " + userDir);'
+            '+const agent = {{ rejectUnauthorized: false }};',
+            '+child_process.exec("rm -rf " + userDir);',
+            'diff --git a/package.json b/package.json',
+            '+++ b/package.json',
+            '@@ -1,0 +4,1 @@',
+            '+    "left-pad": "*"'
           ].join('\\n'),
           clean: [
             'diff --git a/src/math_utils.py b/src/math_utils.py',
@@ -1030,17 +1035,18 @@ custom_instructions: "Prioritize auth checks and SQL injection safety."</pre>
             'except: bare handler → Auto-suggests except Exception: · hashlib.md5/sha1 → hashlib.sha256'
           ],
           security: [
-            'Python: eval()/exec(), os.system(), pickle.loads(), SQL f-string/concat, mutable defaults',
-            'JS / TS: child_process.exec(), new Function(), .innerHTML / dangerouslySetInnerHTML XSS',
+            'Python: eval()/exec(), os.system(), pickle.loads(), SQL f-string/concat, mutable defaults, Git conflict markers',
+            'JS / TS: child_process.exec(), new Function(), .innerHTML / dangerouslySetInnerHTML XSS, Node TLS bypass',
             'Go: exec.Command("sh", "-c", ...) shell command injection',
-            'Docker & CI: Dockerfile USER root, chmod 777, curl | sh, GitHub Actions expression injection',
+            'Docker, CI & Supply-Chain: unpinned FROM :latest, USER root, chmod 777, curl | sh, @main Actions, floating * package.json deps',
             'Reliability: Missing HTTP timeout=, leftover breakpoint()/debugger;'
           ],
           config: [
-            'Slash commands: /review (@pr-guard), /security, /summary, /help + Check Run Re-run',
-            'Zero-spam PR report upsert (updates existing comment in place via HTML marker)',
-            'Auto Mermaid symbol blast-radius graph, PR size badge (XS–XL) & Test Coverage Guard',
-            '.prguard.yml: ignore_paths globs, disable_rules, enable_ai & custom_instructions'
+            'Slash commands: /review, /security, /summary, /explain, /learn <rule>, /help + Check Run Re-run',
+            'Interactive Thread Q&A: reply @pr-guard inside any inline review comment thread',
+            'Auto PR Labels: size/XS..XL, security-risk, and needs-tests (toggleable via auto_label)',
+            'Offline CLI & Pre-Commit: pr-guard scan --staged, .pre-commit-hooks.yaml & self-host Dockerfile',
+            '.prguard.yml: ignore_paths globs, disable_rules, enable_ai, auto_label & custom_instructions'
           ]
         }};
         const rulePanel = document.getElementById('rulePanel');
@@ -1184,39 +1190,43 @@ def render_docs_page() -> str:
         "disable_rules:\n"
         "  - 'Bare except clause'\n"
         "enable_ai: true\n"
+        "auto_label: true\n"
         "custom_instructions: 'Prioritize auth checks and SQL injection safety.'\n"
     )
     body = f"""
     <div class="glass-card" style="--d:0;max-width:920px;margin:0 auto;">
       <span class="pill"><span class="pill-dot"></span>Quickstart &amp; Reference</span>
       <h1><span class="grad-text">Documentation</span> &amp; <code>.prguard.yml</code></h1>
-      <p class="lead">Install PR Guard AI in one click with zero GitHub Actions YAML files required.</p>
+      <p class="lead">Install PR Guard AI in one click with zero GitHub Actions YAML files required—or run locally with <code>pre-commit</code>.</p>
 
       <h3>1. Install on Any Repository</h3>
       <ol>
         <li>Open <a href="{INSTALL_URL}">Install PR Guard AI</a> and choose your account or organization repositories.</li>
         <li>Open or update any Pull Request (<code>opened</code>, <code>synchronize</code>, or <code>reopened</code>), or click <strong>Re-run</strong> on a Check Run.</li>
-        <li>Review the upserted executive report with its Mermaid blast-radius graph, test-coverage guard, exact line annotations in <strong>Files changed</strong>, and click <strong>Commit suggestion</strong> on 1-click fixes.</li>
+        <li>Review the upserted executive report with its Mermaid symbol blast-radius graph, automatic PR labels, test-coverage guard, exact line annotations in <strong>Files changed</strong>, and click <strong>Commit suggestion</strong> on 1-click fixes.</li>
       </ol>
 
-      <h3>2. PR Comment Slash Commands</h3>
+      <h3>2. PR Comment &amp; Thread Slash Commands</h3>
       <ul>
-        <li><code>/review</code> or <code>@pr-guard</code> — Runs the full PR review (report + Mermaid diagram + inline fixes + optional AI pass).</li>
+        <li><code>/review</code> or <code>@pr-guard</code> — Runs the full PR review (report + Mermaid diagram + inline fixes + auto-labels + optional AI pass).</li>
         <li><code>/security</code> — Posts a focused security audit across secrets, RCE sinks, XSS, TLS, and container/CI risks.</li>
         <li><code>/summary</code> — Generates a concise walkthrough, size badge, and Mermaid blast-radius graph.</li>
-        <li><code>/help</code> — Replies in the PR with available slash commands and <code>.prguard.yml</code> hints.</li>
+        <li><code>/explain</code> — Walks through changed files and AST-extracted functions/classes.</li>
+        <li><code>/learn &lt;rule&gt;</code> — Saves a persistent repository preference (or <code>/learnings clear</code>).</li>
+        <li><code>@pr-guard</code> inside any inline review comment thread — Explains or suppresses that rule right in the thread.</li>
+        <li><code>/help</code> — Replies in the PR with available commands and <code>.prguard.yml</code> hints.</li>
       </ul>
 
       <h3>3. Optional Per-Repo Configuration (<code>.prguard.yml</code>)</h3>
       <pre class="manifest-pre">{html.escape(yaml_sample)}</pre>
 
-      <h3>4. What Gets Checked Automatically (42 Rules)</h3>
+      <h3>4. What Gets Checked Automatically (47 Rules)</h3>
       <ul>
-        <li><strong>Secrets (15 Detectors → blocks Check Run)</strong>: AWS keys, GitHub tokens, OpenAI/Anthropic/OpenRouter keys, Stripe live, SendGrid, Twilio, npm, PyPI, Google API, Hugging Face, Slack, Private Keys, DB URIs, and hardcoded JWTs.</li>
+        <li><strong>Secrets &amp; Conflict Markers (16 Critical → blocks Check Run)</strong>: AWS keys, GitHub tokens, OpenAI/Anthropic/OpenRouter keys, Stripe live, SendGrid, Twilio, npm, PyPI, Google API, Hugging Face, Slack, Private Keys, DB URIs, hardcoded JWTs, and Git merge conflict markers.</li>
         <li><strong>Deterministic Python AST (6 Rules · Zero LLM Key Needed)</strong>: variable taint flow into SQL <code>.execute()</code> / shell sinks, blocking <code>time.sleep()</code> / <code>requests.*</code> / <code>subprocess.*</code> inside <code>async def</code>, multi-line silent <code>except Exception: pass</code> handlers, unreachable code after terminal statements, duplicate <code>if/elif</code> branches, duplicate dict keys, plus function/class Mermaid blast-radius mapping.</li>
-        <li><strong>Multi-Lang Security, IaC &amp; Reliability (21 Rules + 1-Click Fixes)</strong>: <code>subprocess(..., shell=True)</code>, <code>yaml.load()</code>, <code>verify=False</code>, plain <code>http://</code>, <code>hashlib.md5/sha1</code>, bare <code>except:</code>, Python <code>eval/exec/os.system/pickle</code>, JS <code>child_process.exec</code> / <code>new Function</code>, Go <code>exec.Command("sh", "-c")</code>, SQL interpolation, XSS sinks, Dockerfile <code>USER root</code> / <code>chmod 777</code> / <code>curl | sh</code>, GitHub Actions script injection, and missing <code>timeout=</code>.</li>
+        <li><strong>Multi-Lang Security, Supply-Chain &amp; IaC (25 Rules + 1-Click Fixes)</strong>: <code>subprocess(..., shell=True)</code>, <code>yaml.load()</code>, <code>verify=False</code>, Node <code>rejectUnauthorized: false</code> / <code>NODE_TLS_REJECT_UNAUTHORIZED=0</code>, plain <code>http://</code>, <code>hashlib.md5/sha1</code>, bare <code>except:</code>, Python <code>eval/exec/os.system/pickle</code>, JS <code>child_process.exec</code> / <code>new Function</code>, Go <code>exec.Command("sh", "-c")</code>, SQL interpolation, XSS sinks, unpinned Dockerfile <code>FROM :latest</code> / <code>USER root</code> / <code>chmod 777</code> / <code>curl | sh</code>, floating <code>package.json</code> <code>*</code>/<code>latest</code> deps, GitHub Actions <code>@main</code> refs &amp; script injection, and missing <code>timeout=</code>.</li>
       </ul>
-      <p style="margin-top:20px;font-size:13.5px;color:var(--muted);">Want to self-host the open-source backend? See <a href="{REPO_URL}">GitHub source</a> or <a href="setup.html">self-hosted manifest setup</a>.</p>
+      <p style="margin-top:20px;font-size:13.5px;color:var(--muted);">Run offline before committing with <code>pr-guard scan --staged</code> (or <code>.pre-commit-hooks.yaml</code>), or self-host with <code>docker compose up -d</code> via <a href="{REPO_URL}">GitHub source</a>.</p>
     </div>
     """
     return render_page(
@@ -1307,11 +1317,11 @@ def render_privacy_page() -> str:
       <ul>
         <li>Pull request diffs are analyzed in memory to detect potential secrets, bugs, and security issues and post review results back to the pull request.</li>
         <li>Source code and diffs are <strong>never used to train AI models</strong> and are not shared with third parties except an explicitly configured LLM inference endpoint when AI review is enabled on a paid plan.</li>
-        <li>We store only your GitHub account/organization ID, active plan slug, unit count, and monthly check counter in our billing database.</li>
+        <li>We store only your GitHub account/organization ID, active plan slug, unit count, monthly check counter, and optional user-created <code>/learn</code> review preference strings (never source code).</li>
       </ul>
 
       <h3>3. Data Retention &amp; Deletion</h3>
-      <p>When you uninstall the GitHub App or cancel your Marketplace subscription, billing records can be deleted upon request by contacting support.</p>
+      <p>Usage counters, free/cancelled subscription rows, and saved <code>/learn</code> preferences are automatically purged when you uninstall the GitHub App (<code>installation.deleted</code>), or anytime via <code>/learnings clear</code> or email support.</p>
 
       <h3>4. Security</h3>
       <p>All incoming GitHub webhook payloads are authenticated using HMAC-SHA256 (<code>X-Hub-Signature-256</code>), and communication uses HTTPS/TLS.</p>

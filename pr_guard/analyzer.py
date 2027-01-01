@@ -230,6 +230,43 @@ _BUG_RULES: tuple[_BugRule, ...] = (
         recommendation="Remove interactive debug statements before merging.",
         category="reliability",
     ),
+    _BugRule(
+        title="Git conflict marker committed",
+        pattern=re.compile(r"^(?:<{7}\s+\S+|>{7}\s+\S+)"),
+        recommendation="Resolve leftover merge conflict markers before merging.",
+        category="bug",
+        severity="critical",
+    ),
+    _BugRule(
+        title="Node TLS verification disabled",
+        pattern=re.compile(r"(?:NODE_TLS_REJECT_UNAUTHORIZED\s*=\s*[\"']?0\b|rejectUnauthorized\s*:\s*false\b)"),
+        recommendation="Keep Node TLS certificate verification enabled to prevent MITM attacks.",
+        category="security",
+        suggester=lambda ln: re.sub(r"rejectUnauthorized\s*:\s*false", "rejectUnauthorized: true", ln)
+        if "rejectUnauthorized" in ln
+        else None,
+    ),
+    _BugRule(
+        title="Unpinned Dockerfile base image",
+        pattern=re.compile(r"^\s*FROM\s+(?!scratch\b)[^\s:@]+(?::latest)?(?:\s+AS\s+\S+)?\s*$", re.IGNORECASE),
+        recommendation="Pin Dockerfile FROM images to a specific version tag or @sha256 digest.",
+        category="security",
+        file_glob="*Dockerfile*",
+    ),
+    _BugRule(
+        title="Mutable branch ref in GitHub Action",
+        pattern=re.compile(r"\buses:\s*[^\s@]+@(?:main|master|HEAD)\b"),
+        recommendation="Pin third-party GitHub Actions to a commit SHA or version tag instead of a moving branch.",
+        category="security",
+        file_glob=".github/workflows/*",
+    ),
+    _BugRule(
+        title="Unpinned package.json dependency",
+        pattern=re.compile(r'"[^"]+"\s*:\s*"(?:\*|latest)"'),
+        recommendation="Pin package.json dependencies to a specific semver range instead of * or latest.",
+        category="reliability",
+        file_glob="*package.json",
+    ),
 )
 
 
@@ -267,6 +304,7 @@ class PrGuardConfig:
     ignore_paths: tuple[str, ...] = ()
     disable_rules: tuple[str, ...] = ()
     enable_ai: bool | None = None
+    auto_label: bool = True
     custom_instructions: str = ""
 
     @classmethod
@@ -283,11 +321,14 @@ class PrGuardConfig:
         disabled = tuple(str(x).lower() for x in (data.get("disable_rules") or []) if x)
         ai_flag = data.get("enable_ai")
         enable_ai = bool(ai_flag) if isinstance(ai_flag, bool) else None
+        label_flag = data.get("auto_label")
+        auto_label = bool(label_flag) if isinstance(label_flag, bool) else True
         instructions = str(data.get("custom_instructions") or "").strip()[:500]
         return cls(
             ignore_paths=ignores,
             disable_rules=disabled,
             enable_ai=enable_ai,
+            auto_label=auto_label,
             custom_instructions=instructions,
         )
 
@@ -997,7 +1038,7 @@ def format_review_markdown(report: ReviewReport, plan_slug: str, used: int, limi
             "",
             (
                 f"<sub>Plan: `{plan_slug}` · Monthly checks used: `{used}/{limit}` · "
-                "Commands: `/review`, `/security`, `/summary`, `/help` · "
+                "Commands: `/review`, `/security`, `/summary`, `/explain`, `/learn <rule>`, `/help` · "
                 "[PR Guard AI](https://mcp.arunkhatua.me/)</sub>"
             ),
         ]
@@ -1043,14 +1084,127 @@ def format_summary_markdown(report: ReviewReport) -> str:
     return "\n".join(lines)
 
 
+def format_explain_markdown(report: ReviewReport) -> str:
+    """Render a file-by-file, symbol-by-symbol walkthrough for `/explain` triggers."""
+    lines = [
+        REPORT_MARKER,
+        "### PR Guard AI — Code Walkthrough & AST Breakdown",
+        "",
+        (
+            f"Modified **{report.stats.files_changed}** file(s) "
+            f"(`+{report.stats.additions} / -{report.stats.deletions}`, size `{report.signals.size_label}`):"
+        ),
+        "",
+    ]
+    for fname, (adds, dels) in list(report.stats.file_changes.items())[:20]:
+        syms = report.stats.file_symbols.get(fname, ())
+        sym_text = f" · Symbols: {', '.join(f'`{s}`' for s in syms)}" if syms else ""
+        file_findings = [f for f in report.findings if f.file == fname]
+        note = f" · `{len(file_findings)}` check(s)" if file_findings else " · clean"
+        lines.append(f"- **`{fname}`** (`+{adds} / -{dels}`){sym_text}{note}")
+    if report.ai_summary:
+        lines.extend(["", "#### Detailed Explanation", report.ai_summary])
+    return "\n".join(lines)
+
+
 def format_help_markdown() -> str:
     """Render PR Guard AI command & .prguard.yml reference for `/help` triggers."""
     return (
         "### PR Guard AI Commands & Config\n\n"
-        "- `/review` or `@pr-guard` — Re-run full security, bug, inline auto-fix, and AI review\n"
+        "- `/review` or `@pr-guard` — Re-run full security, AST, inline auto-fix, and AI review\n"
         "- `/security` — Run focused secret & security vulnerability audit\n"
         "- `/summary` — Post PR size estimate, test-guard status, and Mermaid impact diagram\n"
+        "- `/explain` — Walkthrough of changed files and AST-extracted functions/classes\n"
+        "- `/learn <rule>` — Save a persistent repository review preference (or `/learnings clear`)\n"
         "- `/help` — Show this help message\n\n"
-        "Configure per repo with `.prguard.yml` (`ignore_paths`, `disable_rules`, `enable_ai`, `custom_instructions`). "
+        "Configure per repo with `.prguard.yml` "
+        "(`ignore_paths`, `disable_rules`, `enable_ai`, `auto_label`, `custom_instructions`). "
         "Docs: https://mcp.arunkhatua.me/docs.html"
+    )
+
+
+def compute_pr_labels(report: ReviewReport) -> list[str]:
+    """Compute automatic PR labels from diff size, security severity, and test guard."""
+    labels = [f"size/{report.signals.size_label}"]
+    if any(f.severity == "critical" or f.category in {"secret", "security"} for f in report.findings):
+        labels.append("security-risk")
+    if report.signals.missing_tests:
+        labels.append("needs-tests")
+    return labels
+
+
+def apply_learnings_to_config(cfg: PrGuardConfig, learnings: list[str]) -> PrGuardConfig:
+    """Merge persisted repository learnings into PrGuardConfig rule filters and AI instructions."""
+    if not learnings:
+        return cfg
+    disabled = list(cfg.disable_rules)
+    notes: list[str] = [cfg.custom_instructions] if cfg.custom_instructions else []
+    for item in learnings:
+        lower = item.lower().strip()
+        if lower.startswith(("disable ", "ignore ")):
+            rule_name = lower.split(" ", 1)[1].strip()
+            if rule_name and rule_name not in disabled:
+                disabled.append(rule_name)
+        else:
+            notes.append(item)
+    merged_instructions = "; ".join(n for n in notes if n)[:500]
+    return PrGuardConfig(
+        ignore_paths=cfg.ignore_paths,
+        disable_rules=tuple(disabled),
+        enable_ai=cfg.enable_ai,
+        auto_label=cfg.auto_label,
+        custom_instructions=merged_instructions,
+    )
+
+
+async def answer_thread_question(
+    question: str,
+    diff_hunk: str,
+    parent_body: str,
+    *,
+    file_path: str,
+    api_key: str = "",
+    base_url: str = "https://api.openai.com/v1",
+    model: str = "gpt-4o-mini",
+    custom_instructions: str = "",
+    transport: httpx.AsyncBaseTransport | None = None,
+) -> str:
+    """Answer an inline PR review thread reply using LLM when enabled or deterministic guidance."""
+    clean_q = " ".join(question.split()).strip()[:500]
+    if api_key and (diff_hunk or parent_body):
+        prompt = (
+            f"File: {file_path}\n"
+            f"Original review note: {parent_body[:800]}\n"
+            f"Diff hunk:\n{diff_hunk[:2500]}\n\n"
+            f"Developer follow-up: {clean_q}"
+        )
+        llm_answer = await summarize_diff_with_llm(
+            prompt,
+            api_key=api_key,
+            base_url=base_url,
+            model=model,
+            custom_instructions=custom_instructions,
+            transport=transport,
+        )
+        if llm_answer:
+            return llm_answer
+
+    synthetic_diff = f"diff --git a/{file_path} b/{file_path}\n+++ b/{file_path}\n@@ -1,0 +1,1 @@\n"
+    hunk_lines = "\n".join(
+        line if line.startswith(("+", "-", " ")) else f"+{line}"
+        for line in (diff_hunk or "").splitlines()[:40]
+    )
+    findings = scan_unified_diff(synthetic_diff + hunk_lines)
+    if findings:
+        top = findings[0]
+        fix_hint = f"\n\nSuggested fix:\n```suggestion\n{top.suggestion}\n```" if top.suggestion else ""
+        return (
+            f"**{top.title}** in `{file_path}`: {top.recommendation}"
+            f"{fix_hint}\n\n"
+            "Tip: comment `/learn disable <rule name>` to suppress a rule for this repository."
+        )
+    return (
+        f"Checked `{file_path}` for follow-up (`{clean_q[:80]}`). "
+        "No static secret or AST risk remains in this hunk. "
+        "Use `/learn <preference>` to store a rule for future reviews, or `/review` to re-scan the full PR."
     )

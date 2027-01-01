@@ -1,0 +1,19 @@
+services:
+  pr-guard-ai:
+    build: .
+    ports:
+      - "8000:8000"
+    environment:
+      GITHUB_APP_ID: "${GITHUB_APP_ID:-}"
+      GITHUB_PRIVATE_KEY: "${GITHUB_PRIVATE_KEY:-}"
+      GITHUB_WEBHOOK_SECRET: "${GITHUB_WEBHOOK_SECRET:-change-me}"
+      LLM_API_KEY: "${LLM_API_KEY:-}"
+      LLM_BASE_URL: "${LLM_BASE_URL:-https://api.openai.com/v1}"
+      LLM_MODEL: "${LLM_MODEL:-gpt-4o-mini}"
+      PR_GUARD_DATABASE_PATH: /data/pr_guard.sqlite
+    volumes:
+      - pr_guard_data:/data
+    restart: unless-stopped
+
+volumes:
+  pr_guard_data:

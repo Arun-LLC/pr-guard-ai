@@ -17,9 +17,13 @@ from .analyzer import (
     REPORT_MARKER,
     PrGuardConfig,
     analyze_pull_request,
+    answer_thread_question,
+    apply_learnings_to_config,
     build_check_annotations,
     build_inline_comments,
+    compute_pr_labels,
     detect_pr_signals,
+    format_explain_markdown,
     format_help_markdown,
     format_review_markdown,
     format_security_markdown,
@@ -41,7 +45,9 @@ from .ui import (
 )
 
 _PR_REVIEW_ACTIONS = frozenset({"opened", "synchronize", "reopened"})
-_COMMAND_TRIGGER_RE = re.compile(r"(?i)(?:^|\s)(/review|/security|/summary|/help|@pr-guard)\b")
+_COMMAND_TRIGGER_RE = re.compile(
+    r"(?i)(?:^|\s)(/review|/security|/summary|/explain|/learnings|/learn|/help|@pr-guard)\b"
+)
 
 
 class DemoScanRequest(BaseModel):
@@ -310,7 +316,10 @@ def create_app(
             raw_yaml = await gh.fetch_repo_file(
                 token, repo_full_name, ".prguard.yml", ref=head_sha or None
             )
-            repo_cfg = PrGuardConfig.from_yaml(raw_yaml)
+            repo_cfg = apply_learnings_to_config(
+                PrGuardConfig.from_yaml(raw_yaml),
+                store.list_repo_learnings(repo_full_name),
+            )
 
             full_sources: dict[str, str] = {}
             if head_sha:
@@ -332,7 +341,7 @@ def create_app(
 
             report = await analyze_pull_request(
                 diff_text,
-                enable_ai=(sub.ai_enabled and mode in {"review", "summary"}),
+                enable_ai=(sub.ai_enabled and mode in {"review", "summary", "explain"}),
                 llm_api_key=cfg.llm_api_key,
                 llm_base_url=cfg.llm_base_url,
                 llm_model=cfg.llm_model,
@@ -346,6 +355,9 @@ def create_app(
                 await gh.post_pr_comment(token, repo_full_name, pr_number, markdown)
             elif mode == "summary":
                 markdown = format_summary_markdown(report)
+                await gh.post_pr_comment(token, repo_full_name, pr_number, markdown)
+            elif mode == "explain":
+                markdown = format_explain_markdown(report)
                 await gh.post_pr_comment(token, repo_full_name, pr_number, markdown)
             else:
                 markdown = format_review_markdown(
@@ -378,6 +390,15 @@ def create_app(
                 except httpx.HTTPStatusError:
                     inline_posted = False
 
+            applied_labels: list[str] = []
+            if repo_cfg.auto_label and event_name == "pull_request":
+                labels = compute_pr_labels(report)
+                try:
+                    await gh.add_issue_labels(token, repo_full_name, pr_number, labels)
+                    applied_labels = labels
+                except httpx.HTTPError:
+                    applied_labels = []
+
             if head_sha:
                 await gh.create_check_run(
                     token,
@@ -394,6 +415,7 @@ def create_app(
                 "mode": mode,
                 "findings": len(report.findings),
                 "inline_comments": len(inline_comments) if inline_posted else 0,
+                "labels": applied_labels,
                 "conclusion": report.conclusion,
                 "tier": sub.tier,
                 "ai_enabled": sub.ai_enabled,
@@ -436,6 +458,51 @@ def create_app(
                 installation_id=int((payload.get("installation") or {}).get("id") or 0),
             )
 
+        if x_github_event == "pull_request_review_comment":
+            action = str(payload.get("action", ""))
+            comment = payload.get("comment") or {}
+            pr = payload.get("pull_request") or {}
+            repo = payload.get("repository") or {}
+            if action != "created" or (comment.get("user") or {}).get("type") == "Bot":
+                return {"ok": True, "ignored": x_github_event}
+
+            body_text = str(comment.get("body") or "")
+            if not re.search(r"(?i)(?:@pr-guard|/explain|/learn|/ignore)\b", body_text):
+                return {"ok": True, "ignored": "no_mention"}
+
+            repo_full_name = str(repo.get("full_name") or "")
+            owner = repo.get("owner") or {}
+            account_id = int(owner.get("id") or 0)
+            pr_number = int(pr.get("number") or 0)
+            installation_id = int((payload.get("installation") or {}).get("id") or 0)
+            reply_target_id = int(comment.get("in_reply_to_id") or comment.get("id") or 0)
+
+            learn_match = re.search(r"(?i)(?:/learn|/ignore)\s+(.+)", body_text)
+            if learn_match:
+                rule_raw = learn_match.group(1).strip()
+                if re.search(r"(?i)/ignore\b", body_text) and not rule_raw.lower().startswith(("ignore ", "disable ")):
+                    rule_raw = f"disable {rule_raw}"
+                saved = store.add_repo_learning(account_id, repo_full_name, rule_raw)
+                reply_body = f"Saved repository learning: `{rule_raw}` ({len(saved)} active rule(s))."
+            else:
+                sub = store.get_subscription(account_id, str(owner.get("login") or ""))
+                reply_body = await answer_thread_question(
+                    body_text,
+                    str(comment.get("diff_hunk") or ""),
+                    "",
+                    file_path=str(comment.get("path") or "<file>"),
+                    api_key=cfg.llm_api_key if sub.ai_enabled else "",
+                    base_url=cfg.llm_base_url,
+                    model=cfg.llm_model,
+                    custom_instructions="; ".join(store.list_repo_learnings(repo_full_name)),
+                    transport=llm_transport,
+                )
+
+            gh = _make_gh_client()
+            token = await gh.get_installation_token(installation_id)
+            await gh.reply_to_review_comment(token, repo_full_name, pr_number, reply_target_id, reply_body)
+            return {"ok": True, "event": "pull_request_review_comment", "replied_to": reply_target_id}
+
         if x_github_event == "issue_comment":
             action = str(payload.get("action", ""))
             issue = payload.get("issue") or {}
@@ -446,16 +513,41 @@ def create_app(
 
             cmd = cmd_match.group(1).lower()
             repo = payload.get("repository") or {}
+            repo_full_name = str(repo.get("full_name") or "")
+            owner = repo.get("owner") or {}
+            account_id = int(owner.get("id") or 0)
             pr_number = int(issue.get("number") or 0)
             installation_id = int((payload.get("installation") or {}).get("id") or 0)
 
             if cmd == "/help":
                 gh = _make_gh_client()
                 token = await gh.get_installation_token(installation_id)
-                await gh.post_pr_comment(token, str(repo.get("full_name") or ""), pr_number, format_help_markdown())
+                await gh.post_pr_comment(token, repo_full_name, pr_number, format_help_markdown())
                 return {"ok": True, "event": "issue_comment", "mode": "help"}
 
-            mode = "security" if cmd == "/security" else ("summary" if cmd == "/summary" else "review")
+            if cmd in {"/learn", "/learnings"}:
+                gh = _make_gh_client()
+                token = await gh.get_installation_token(installation_id)
+                arg = comment_body[cmd_match.end() :].strip()
+                if cmd == "/learnings" and arg.lower().startswith("clear"):
+                    removed = store.clear_repo_learnings(repo_full_name)
+                    msg = f"Cleared `{removed}` saved learning rule(s) for `{repo_full_name}`."
+                elif cmd == "/learn" and arg:
+                    saved = store.add_repo_learning(account_id, repo_full_name, arg)
+                    msg = f"Saved repository learning `{arg}` ({len(saved)} active rule(s))."
+                else:
+                    saved = store.list_repo_learnings(repo_full_name)
+                    items = "\n".join(f"- {r}" for r in saved) if saved else "- *(none saved yet)*"
+                    msg = f"### Active Repository Learnings (`{repo_full_name}`)\n\n{items}"
+                await gh.post_pr_comment(token, repo_full_name, pr_number, msg)
+                return {"ok": True, "event": "issue_comment", "mode": "learn"}
+
+            mode_map = {
+                "/security": "security",
+                "/summary": "summary",
+                "/explain": "explain",
+            }
+            mode = mode_map.get(cmd, "review")
             return await _run_pr_review(
                 event_name="issue_comment",
                 repo=repo,

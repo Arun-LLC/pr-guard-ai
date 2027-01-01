@@ -204,3 +204,51 @@ class GitHubAppClient:
             )
             resp.raise_for_status()
             return dict(resp.json())
+
+    async def add_issue_labels(
+        self,
+        token: str,
+        repo_full_name: str,
+        pr_number: int,
+        labels: list[str],
+    ) -> list[dict[str, Any]]:
+        """Apply automatic size/security/test labels to a pull request."""
+        if not labels:
+            return []
+        headers = {
+            "Authorization": f"token {token}",
+            "Accept": "application/vnd.github+json",
+            "X-GitHub-Api-Version": "2022-11-28",
+        }
+        async with httpx.AsyncClient(timeout=10.0, transport=self.transport) as client:
+            resp = await client.post(
+                f"{self.api_base}/repos/{repo_full_name}/issues/{pr_number}/labels",
+                headers=headers,
+                json={"labels": labels[:10]},
+            )
+            resp.raise_for_status()
+            data = resp.json()
+            return list(data) if isinstance(data, list) else []
+
+    async def reply_to_review_comment(
+        self,
+        token: str,
+        repo_full_name: str,
+        pr_number: int,
+        comment_id: int,
+        body: str,
+    ) -> dict[str, Any]:
+        """Reply directly inside an inline pull request review comment thread."""
+        headers = {
+            "Authorization": f"token {token}",
+            "Accept": "application/vnd.github+json",
+            "X-GitHub-Api-Version": "2022-11-28",
+        }
+        async with httpx.AsyncClient(timeout=15.0, transport=self.transport) as client:
+            resp = await client.post(
+                f"{self.api_base}/repos/{repo_full_name}/pulls/{pr_number}/comments/{comment_id}/replies",
+                headers=headers,
+                json={"body": body},
+            )
+            resp.raise_for_status()
+            return dict(resp.json())

@@ -15,25 +15,25 @@ Zero GitHub Actions YAML required. **[Install Free in 1 Click →](https://githu
 | Capability | PR Guard AI | Generic AI / CodeRabbit |
 | --- | --- | --- |
 | **No-Key Deterministic AST Engine (6 Rules)** | Built-in Python `ast` taint tracking, async blocking-call detection, dead code, duplicate `elif`/dict keys & silent error catches in `<50ms` | Requires slow ~3-min LLM pipeline |
-| **1-Click `Commit suggestion` Auto-Fixes** | Built-in inline patches (`shell=False`, `yaml.safe_load`, `verify=True`, `except Exception:`, `sha256`, `https://`) | Mostly prose suggestions |
-| **Deterministic Secret Gate (15 Types)** | Sub-second regex + placeholder filtering sets Check Run `action_required` | Slow / prone to LLM false negatives |
-| **Multi-Language & IaC Rules (21 Rules)** | Catches Python, JS/TS (`child_process.exec`, `new Function`), Go (`exec.Command`), GitHub Actions, and Dockerfile (`USER root`, `chmod 777`, `curl \| sh`) risks | Requires heavy cloud indexing |
-| **Symbol Blast Radius + Zero-Spam Upsert** | Updates one PR report comment in place with a function/class Mermaid blast-radius diagram, PR size badge, and test-coverage guard | Appends verbose multi-comment noise per push |
-| **Code Privacy** | Strict in-memory diff scanning, zero code retention, never trains models | External multi-step indexing |
-| **Slash Commands & `.prguard.yml`** | Native `/review`, `/security`, `/summary`, `/help`, Check Run re-runs, ignore globs & rule toggles | Complex web dashboards |
-| **Free Tier** | **50 PR scans / month** free forever (all 42 static & AST rules) | Limited trial |
+| **Supply-Chain, Secrets & Conflict Gate (47 Rules)** | 15 secret types + 26 multi-lang/Docker/CI/conflict-marker/floating-dep detectors + 6 AST checks | Paid tiers for security gating |
+| **1-Click `Commit suggestion` Auto-Fixes** | Built-in inline patches (`shell=False`, `yaml.safe_load`, `verify=True`, `rejectUnauthorized: true`, `except Exception:`, `sha256`, `https://`) | Mostly prose suggestions |
+| **Auto PR Labels & Symbol Blast Radius** | Auto-applies `size/XS..XL`, `security-risk`, `needs-tests` labels + upserts 1 comment with function-level Mermaid diagram | Appends verbose multi-comment noise per push |
+| **Thread Replies + Repo `/learn` Memory** | Reply `@pr-guard` inside any inline review thread or run `/learn <rule>` to store repo preferences | Paid seats for interactive workflows |
+| **Offline CLI, Pre-Commit & Docker Self-Host** | Run `pr-guard scan --staged`, install via `.pre-commit-hooks.yaml`, or `docker compose up -d` on your own infra | Enterprise-only self-hosting |
+| **Free Tier** | **50 PR scans / month** free forever (all 47 static & AST rules) | Limited trial |
 
 ---
 
-## What PR Guard AI Catches Automatically (42 Built-In Rules)
+## What PR Guard AI Catches Automatically (47 Built-In Rules)
 
-### Critical Secret Leak Rules — 15 Detectors (Marks Check Run `action_required`)
+### Critical Secret & Hygiene Gates — 16 Critical Triggers (`action_required`)
 - AWS Access Keys (`AKIA...`, `ASIA...`) & Private Key Headers (`-----BEGIN ... PRIVATE KEY-----`)
 - GitHub Tokens (`ghp_...`, `gho_...`, `ghs_...`, `github_pat_...`)
 - OpenAI / Anthropic / OpenRouter Keys (`sk-...`, `sk-ant-...`)
 - Stripe Live Keys (`sk_live_...`, `rk_live_...`), SendGrid (`SG....`), Twilio (`SK...`), npm (`npm_...`), PyPI (`pypi-...`)
 - Google API Keys (`AIza...`), Hugging Face (`hf_...`), Slack (`xox...`)
 - Database Connection URIs with embedded passwords & hardcoded `SECRET_KEY` / `JWT_SECRET` / JWT tokens (`eyJ...`)
+- Leftover Git merge conflict markers (`<<<<<<< ...`, `>>>>>>> ...`)
 
 ### Deterministic Python AST Rules — 6 Structural Detectors (No LLM Key Needed)
 - **AST Taint Flow into Dangerous Sinks**: catches `q = f"..."` or concatenated strings passed into `.execute()`, `os.system()`, or `subprocess.*()` across lines
@@ -43,25 +43,27 @@ Zero GitHub Actions YAML required. **[Install Free in 1 Click →](https://githu
 - **Duplicate `if` / `elif` Condition**: flags copy-pasted branch predicates that can never execute
 - **Duplicate Dictionary Key**: flags literal keys silently overwriting earlier entries
 
-### Multi-Language Security, IaC & Reliability — 21 Rules (with 1-Click Suggestions)
+### Multi-Language, Supply-Chain & IaC Rules — 25 Additional Rules (with 1-Click Suggestions)
 - `subprocess.*(..., shell=True)` → auto-suggests `shell=False`
 - `yaml.load(...)` without `Loader=` → auto-suggests `yaml.safe_load(...)`
-- `verify=False` TLS bypass → auto-suggests `verify=True`
+- `verify=False` & Node `rejectUnauthorized: false` / `NODE_TLS_REJECT_UNAUTHORIZED=0` → auto-suggests TLS verification enabled
 - `hashlib.md5` / `hashlib.sha1` → auto-suggests `hashlib.sha256`
 - Bare `except:` → auto-suggests `except Exception:`
 - Plain `http://` remote URLs → auto-suggests `https://`
 - `eval()` / `exec()`, `os.system()`, `pickle.load()`, JS `child_process.exec` / `new Function`, Go `exec.Command("sh", "-c")`, SQL string concatenation, DOM XSS (`.innerHTML`, `dangerouslySetInnerHTML`)
-- Dockerfile risks (`USER root`, `chmod 777`, `curl | sh`) & GitHub Actions expression injection in `.github/workflows/*`
+- Supply-chain & IaC: unpinned `Dockerfile` `FROM ...:latest`, `USER root`, `chmod 777`, `curl | sh`, unpinned `package.json` (`*` / `latest`), GitHub Actions `@main`/`@master` refs & expression injection
 - Missing HTTP `timeout=` on `requests.*`, mutable Python defaults (`=[]` / `={}`), leftover `breakpoint()` / `debugger;`
 
 ---
 
-## Slash Commands & `.prguard.yml`
+## Slash Commands, Thread Replies & `.prguard.yml`
 
-Comment on any PR to trigger targeted modes:
-- `/review` or `@pr-guard` — Full review with executive report, Mermaid blast radius, inline suggestions & optional AI pass
+Comment on any PR or reply inline inside a review thread:
+- `/review` or `@pr-guard` — Full review with executive report, Mermaid blast radius, inline fixes, auto-labels & optional AI pass
 - `/security` — Focused security audit checklist across secrets and execution sinks
 - `/summary` — Compact walkthrough & Mermaid blast-radius summary
+- `/explain` — File-by-file and AST symbol-by-symbol code walkthrough
+- `/learn <rule>` — Persist a repository review preference (or `/learnings clear`)
 - `/help` — Lists available PR Guard AI commands and configuration options
 
 Optional `.prguard.yml` at the root of your repository:
@@ -73,15 +75,31 @@ ignore_paths:
 disable_rules:
   - "Bare except clause"
 enable_ai: true
+auto_label: true
 custom_instructions: "Prioritize auth checks, SSRF safety, and input validation."
 ```
 
 ---
 
-## Local Development & Testing
+## Pre-Commit Hook, Offline CLI & Docker Self-Hosting
+
+Run PR Guard AI locally with zero API keys before pushing:
+
+```yaml
+# .pre-commit-config.yaml
+repos:
+  - repo: https://github.com/Arun-LLC/pr-guard-ai
+    rev: main
+    hooks:
+      - id: pr-guard
+```
+
+Or run the CLI directly / self-host with Docker:
 
 ```bash
 pip install -e ".[dev]"
+pr-guard scan --staged
+docker compose up -d
 ruff check .
 PYTHONPATH=. pytest -v
 ```

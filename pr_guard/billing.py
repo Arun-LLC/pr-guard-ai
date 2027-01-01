@@ -89,6 +89,17 @@ class BillingStore:
                 )
                 """
             )
+            conn.execute(
+                """
+                CREATE TABLE IF NOT EXISTS repo_learnings (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    account_id INTEGER NOT NULL,
+                    repo_full_name TEXT NOT NULL,
+                    rule_text TEXT NOT NULL,
+                    created_at TEXT NOT NULL
+                )
+                """
+            )
 
     @staticmethod
     def _current_period() -> str:
@@ -208,10 +219,54 @@ class BillingStore:
         return True, self.get_subscription(account_id, default_login)
 
     def purge_account(self, account_id: int) -> None:
-        """Remove stored subscription and usage rows when an installation is removed."""
+        """Remove stored subscription, usage, and repo learnings when an installation is removed."""
         with self._connect() as conn:
             conn.execute("DELETE FROM monthly_usage WHERE account_id = ?", (account_id,))
+            conn.execute("DELETE FROM repo_learnings WHERE account_id = ?", (account_id,))
             conn.execute(
                 "DELETE FROM subscriptions WHERE account_id = ? AND (status = 'cancelled' OR tier = 'free')",
                 (account_id,),
             )
+
+    def add_repo_learning(self, account_id: int, repo_full_name: str, rule_text: str) -> list[str]:
+        """Store a concise per-repo review preference rule (no customer source code)."""
+        cleaned = " ".join(rule_text.split()).strip()[:250]
+        if not cleaned or not repo_full_name:
+            return self.list_repo_learnings(repo_full_name)
+        now = datetime.now(UTC).isoformat()
+        with self._connect() as conn:
+            existing = conn.execute(
+                "SELECT id FROM repo_learnings WHERE repo_full_name = ? AND LOWER(rule_text) = LOWER(?)",
+                (repo_full_name, cleaned),
+            ).fetchone()
+            if not existing:
+                conn.execute(
+                    """
+                    INSERT INTO repo_learnings (account_id, repo_full_name, rule_text, created_at)
+                    VALUES (?, ?, ?, ?)
+                    """,
+                    (account_id, repo_full_name, cleaned, now),
+                )
+        return self.list_repo_learnings(repo_full_name)
+
+    def list_repo_learnings(self, repo_full_name: str, *, limit: int = 20) -> list[str]:
+        """Return saved preference rules for a repository."""
+        if not repo_full_name:
+            return []
+        with self._connect() as conn:
+            rows = conn.execute(
+                "SELECT rule_text FROM repo_learnings WHERE repo_full_name = ? ORDER BY id DESC LIMIT ?",
+                (repo_full_name, limit),
+            ).fetchall()
+        return [str(r["rule_text"]) for r in rows]
+
+    def clear_repo_learnings(self, repo_full_name: str) -> int:
+        """Delete all saved learning preferences for a repository."""
+        if not repo_full_name:
+            return 0
+        with self._connect() as conn:
+            cur = conn.execute(
+                "DELETE FROM repo_learnings WHERE repo_full_name = ?",
+                (repo_full_name,),
+            )
+        return int(cur.rowcount or 0)

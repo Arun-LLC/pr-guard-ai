@@ -1,0 +1,14 @@
+- id: pr-guard
+  name: PR Guard AI (Secrets, Multi-Lang Security & Python AST)
+  description: Fast offline scan of staged git diff before commit using PR Guard AI.
+  entry: pr-guard scan --staged
+  language: python
+  pass_filenames: false
+  always_run: true
+- id: pr-guard-strict
+  name: PR Guard AI Strict (Fail on Warnings + Secrets)
+  description: Strict offline scan failing on both critical secrets and security/AST warnings.
+  entry: pr-guard scan --staged --strict
+  language: python
+  pass_filenames: false
+  always_run: true
