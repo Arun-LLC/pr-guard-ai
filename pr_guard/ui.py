@@ -625,10 +625,21 @@ def render_home_page(*, configured: bool) -> str:
     <div class="glass-card" id="playground" style="--d:0;">
       <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:14px;">
         <div>
-          <span class="pill" style="margin-bottom:8px;">Interactive Live Engine</span>
-          <h2 style="margin:0;font-size:24px;">Test PR Guard AI Right Here on Real Diffs</h2>
+          <span class="pill" style="margin-bottom:8px;">Interactive Live Engine + Public GitHub PR Scanner</span>
+          <h2 style="margin:0;font-size:24px;">Test Any Diff or Scan Any Public GitHub PR Live</h2>
         </div>
         <button class="btn primary" id="runScanBtn" type="button">Run Live Guard Scan →</button>
+      </div>
+
+      <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:12px;padding:12px;border-radius:14px;background:rgba(7,16,32,0.55);border:1px solid var(--border);">
+        <input id="publicPrInput" type="text" placeholder="Paste any public GitHub PR URL or owner/repo (e.g. openai/whisper#2962)" aria-label="Public GitHub PR URL or repository" style="flex:1;min-width:240px;padding:10px 12px;border-radius:10px;border:1px solid rgba(135,198,255,0.22);background:rgba(4,9,18,0.85);color:var(--ink);font-family:inherit;font-size:13.5px;" />
+        <button class="btn" id="scanPublicBtn" type="button">Scan Public PR →</button>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;width:100%;align-items:center;font-size:12.5px;color:var(--muted);">
+          <span>Try live public PRs (read-only):</span>
+          <button class="tab-btn pub-ex" type="button" data-pr="openai/whisper#2962">openai/whisper#2962</button>
+          <button class="tab-btn pub-ex" type="button" data-pr="deepspeedai/DeepSpeed#9333">deepspeedai/DeepSpeed#9333</button>
+          <button class="tab-btn pub-ex" type="button" data-pr="TorchIO-project/torchio#1571">TorchIO-project/torchio#1571</button>
+        </div>
       </div>
 
       <div class="tab-row" id="presetTabs">
@@ -644,7 +655,7 @@ def render_home_page(*, configured: bool) -> str:
         <div>
           <textarea class="code-input" id="diffEditor" aria-label="Pull request diff input" spellcheck="false"></textarea>
           <p style="margin:8px 0 0;font-size:13px;color:var(--muted);">
-            Paste any unified git diff or raw code lines above and click <strong>Run Live Guard Scan</strong>—calls <code>POST /api/demo-scan</code> live.
+            Paste any diff or scan any public GitHub PR read-only in memory—calls <code>POST /api/demo-scan</code> &amp; <code>POST /api/scan-public-pr</code> live without touching the target repo.
           </p>
         </div>
         <div>
@@ -796,11 +807,16 @@ def render_home_page(*, configured: bool) -> str:
 disable_rules:
   - "Bare except clause"
 enable_ai: true
+auto_label: true
 custom_instructions: "Prioritize auth checks and SQL injection safety."</pre>
     </div>
 
     <h2 class="section-title">Frequently Asked Questions</h2>
     <details class="faq-item" open>
+      <summary>Can I test PR Guard AI on any public GitHub repository before installing?</summary>
+      <p>Yes. Paste any public GitHub PR URL or <code>owner/repo</code> into the Live Scanner above to scan it read-only in memory without modifying or commenting on that repository. Installing the GitHub App enables automatic reviews, 1-click inline suggestions, Check Runs, and Auto-Labels on every push.</p>
+    </details>
+    <details class="faq-item">
       <summary>Does PR Guard AI store my repository code or train AI models?</summary>
       <p>No. Pull request diffs are scanned strictly in memory and discarded immediately after posting review comments and Check Runs. Customer code is never saved to disk or used to train models.</p>
     </details>
@@ -810,7 +826,7 @@ custom_instructions: "Prioritize auth checks and SQL injection safety."</pre>
     </details>
     <details class="faq-item">
       <summary>How do 1-click auto-fixes work?</summary>
-      <p>For deterministic bugs and security fixes (such as <code>shell=False</code>, <code>yaml.safe_load</code>, <code>verify=True</code>, <code>except Exception:</code>, and <code>hashlib.sha256</code>), PR Guard AI posts native GitHub <code>suggestion</code> blocks directly on the diff line so maintainers apply them in one click.</p>
+      <p>For deterministic bugs and security fixes (such as <code>shell=False</code>, <code>yaml.safe_load</code>, <code>verify=True</code>, <code>rejectUnauthorized: true</code>, <code>except Exception:</code>, <code>https://</code>, and <code>hashlib.sha256</code>), PR Guard AI posts native GitHub <code>suggestion</code> blocks directly on the diff line so maintainers apply them in one click.</p>
     </details>
 
     <div class="glass-card" style="--d:2;margin-top:32px;text-align:center;padding:34px 24px;">
@@ -898,6 +914,8 @@ custom_instructions: "Prioritize auth checks and SQL injection safety."</pre>
         const resultsEl = document.getElementById('scanResults');
         const verdictEl = document.getElementById('verdictPill');
         const runBtn = document.getElementById('runScanBtn');
+        const publicInput = document.getElementById('publicPrInput');
+        const scanPublicBtn = document.getElementById('scanPublicBtn');
 
         function renderFindings(data) {{
           resultsEl.textContent = '';
@@ -911,6 +929,18 @@ custom_instructions: "Prioritize auth checks and SQL injection safety."</pre>
           verdictEl.style.borderColor = isCrit ? 'rgba(251,113,133,0.6)' : 'rgba(100,226,203,0.4)';
           verdictEl.style.color = isCrit ? '#fda4af' : '#64e2cb';
 
+          if (data.pr_url) {{
+            const prCard = document.createElement('div');
+            prCard.className = 'finding-item';
+            prCard.textContent = 'Scanned Public PR: ' + data.repo + '#' + data.pr_number + (data.pr_title ? ' — ' + data.pr_title : '');
+            resultsEl.appendChild(prCard);
+          }}
+          if (data.labels && data.labels.length) {{
+            const lblBox = document.createElement('div');
+            lblBox.className = 'finding-item';
+            lblBox.textContent = 'Auto PR Labels: ' + data.labels.join(', ');
+            resultsEl.appendChild(lblBox);
+          }}
           if (sig && sig.changed_symbols && Object.keys(sig.changed_symbols).length) {{
             const syms = Object.entries(sig.changed_symbols).map(function (kv) {{
               return kv[0] + ' (' + kv[1].join(', ') + ')';
@@ -999,6 +1029,52 @@ custom_instructions: "Prioritize auth checks and SQL injection safety."</pre>
             runBtn.textContent = 'Run Live Guard Scan →';
           }}
         }}
+
+        async function scanPublicPr(target) {{
+          const ref = (target || (publicInput && publicInput.value) || '').trim();
+          if (!ref) {{
+            return;
+          }}
+          if (publicInput) {{
+            publicInput.value = ref;
+          }}
+          scanPublicBtn.textContent = 'Fetching PR...';
+          verdictEl.textContent = 'Scanning public PR...';
+          try {{
+            const res = await fetch(apiOrigin + '/api/scan-public-pr', {{
+              method: 'POST',
+              headers: {{ 'Content-Type': 'application/json' }},
+              body: JSON.stringify({{ pr_url: ref }})
+            }});
+            const body = await res.json();
+            if (res.ok) {{
+              if (body.diff_preview) {{
+                editor.value = body.diff_preview;
+              }}
+              renderFindings(body);
+            }} else {{
+              resultsEl.textContent = '';
+              const errBox = document.createElement('div');
+              errBox.className = 'finding-item crit';
+              errBox.textContent = body.detail || 'Could not scan that public PR.';
+              resultsEl.appendChild(errBox);
+              verdictEl.textContent = 'Scan error';
+            }}
+          }} catch (_) {{
+            verdictEl.textContent = 'Network error';
+          }} finally {{
+            scanPublicBtn.textContent = 'Scan Public PR →';
+          }}
+        }}
+
+        if (scanPublicBtn) {{
+          scanPublicBtn.addEventListener('click', function () {{ scanPublicPr(); }});
+        }}
+        document.querySelectorAll('.pub-ex').forEach(function (btn) {{
+          btn.addEventListener('click', function () {{
+            scanPublicPr(btn.dataset.pr);
+          }});
+        }});
 
         document.querySelectorAll('#presetTabs .tab-btn').forEach(function (btn) {{
           btn.addEventListener('click', function () {{

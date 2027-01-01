@@ -1069,6 +1069,55 @@ def test_offline_cli_scanner(tmp_path: Path) -> None:
     assert run_cli(["scan", "--diff-file", str(clean_patch), "--strict"]) == 0
 
 
+def test_scan_public_pr_endpoint(tmp_path: Path) -> None:
+    def gh_handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/repos/acme/open/pulls" and request.method == "GET":
+            return httpx.Response(200, json=[{"number": 42, "title": "Fix auth timeout"}])
+        if request.url.path == "/repos/acme/open/pulls/42":
+            return httpx.Response(
+                200,
+                text=(
+                    "diff --git a/auth.py b/auth.py\n"
+                    "+++ b/auth.py\n"
+                    "@@ -1,0 +1,2 @@\n"
+                    "+def check():\n"
+                    "+    return requests.get('https://api.example.com')\n"
+                ),
+            )
+        return httpx.Response(404)
+
+    cfg = Settings(
+        github_app_id="",
+        github_private_key="",
+        github_webhook_secret="sec",
+        database_path=str(tmp_path / "db.sqlite"),
+        llm_api_key="",
+        llm_base_url="https://api.openai.com/v1",
+        llm_model="gpt-4o-mini",
+    )
+    client = TestClient(create_app(cfg, github_transport=httpx.MockTransport(gh_handler)))
+
+    r1 = client.post("/api/scan-public-pr", json={"pr_url": "acme/open#42"})
+    assert r1.status_code == 200
+    d1 = r1.json()
+    assert d1["pr_number"] == 42
+    assert "check()" in d1["signals"]["changed_symbols"]["auth.py"]
+    assert d1["findings"][0]["title"] == "HTTP call without timeout"
+    assert "size/XS" in d1["labels"]
+    assert "flowchart LR" in d1["mermaid"]
+
+    r2 = client.post("/api/scan-public-pr", json={"pr_url": "https://github.com/acme/open"})
+    assert r2.status_code == 200
+    assert r2.json()["pr_title"] == "Fix auth timeout"
+
+    r_missing = client.post("/api/scan-public-pr", json={"pr_url": "acme/missing#99"})
+    assert r_missing.status_code == 404
+
+    r_bad = client.post("/api/scan-public-pr", json={"pr_url": "not a valid url!!!"})
+    assert r_bad.status_code == 422
+
+
+
 
 
 

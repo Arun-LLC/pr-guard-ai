@@ -16,11 +16,13 @@ from pydantic import BaseModel, Field
 from .analyzer import (
     REPORT_MARKER,
     PrGuardConfig,
+    ReviewReport,
     analyze_pull_request,
     answer_thread_question,
     apply_learnings_to_config,
     build_check_annotations,
     build_inline_comments,
+    build_mermaid_diagram,
     compute_pr_labels,
     detect_pr_signals,
     format_explain_markdown,
@@ -48,10 +50,38 @@ _PR_REVIEW_ACTIONS = frozenset({"opened", "synchronize", "reopened"})
 _COMMAND_TRIGGER_RE = re.compile(
     r"(?i)(?:^|\s)(/review|/security|/summary|/explain|/learnings|/learn|/help|@pr-guard)\b"
 )
+_PUBLIC_PR_URL_RE = re.compile(
+    r"^(?:https?://github\.com/)?([A-Za-z0-9_.-]{1,100})/([A-Za-z0-9_.-]{1,100})/pull/(\d+)(?:[/?#].*)?$"
+)
+_PUBLIC_SHORT_PR_RE = re.compile(
+    r"^([A-Za-z0-9_.-]{1,100})/([A-Za-z0-9_.-]{1,100})#(\d+)$"
+)
+_PUBLIC_REPO_RE = re.compile(
+    r"^(?:https?://github\.com/)?([A-Za-z0-9_.-]{1,100})/([A-Za-z0-9_.-]{1,100})(?:\.git)?/?(?:[?#].*)?$"
+)
 
 
 class DemoScanRequest(BaseModel):
     diff: str = Field(..., min_length=1, max_length=16384)
+
+
+class PublicPrScanRequest(BaseModel):
+    pr_url: str = Field(..., min_length=3, max_length=300)
+
+
+def _parse_public_pr_ref(raw: str) -> tuple[str, str, int | None]:
+    cleaned = raw.strip()
+    for pat in (_PUBLIC_PR_URL_RE, _PUBLIC_SHORT_PR_RE):
+        m = pat.match(cleaned)
+        if m and ".." not in m.group(1) and ".." not in m.group(2):
+            return m.group(1), m.group(2), int(m.group(3))
+    m_repo = _PUBLIC_REPO_RE.match(cleaned)
+    if m_repo and ".." not in m_repo.group(1) and ".." not in m_repo.group(2):
+        return m_repo.group(1), m_repo.group(2), None
+    raise HTTPException(
+        status_code=422,
+        detail="Enter a valid public GitHub PR URL (github.com/owner/repo/pull/123) or owner/repo.",
+    )
 
 
 def _normalize_demo_diff(raw_text: str) -> str:
@@ -121,19 +151,27 @@ def create_app(
             "configured": bool(cfg.github_app_id and cfg.github_private_key),
         }
 
-    @app.post("/api/demo-scan")
-    async def demo_scan(payload: DemoScanRequest) -> dict[str, Any]:
-        normalized = _normalize_demo_diff(payload.diff)
-        findings, stats = scan_unified_diff_with_stats(normalized)
+    def _build_scan_payload(diff_text: str) -> dict[str, Any]:
+        findings, stats = scan_unified_diff_with_stats(diff_text)
         signals = detect_pr_signals(stats)
         has_critical = any(f.severity == "critical" for f in findings)
+        conclusion = "action_required" if has_critical else "success"
+        report = ReviewReport(
+            findings=findings,
+            ai_summary=None,
+            conclusion=conclusion,
+            stats=stats,
+            signals=signals,
+        )
         return {
-            "conclusion": "action_required" if has_critical else "success",
+            "conclusion": conclusion,
             "stats": {
                 "files_changed": stats.files_changed,
                 "additions": stats.additions,
                 "deletions": stats.deletions,
             },
+            "labels": compute_pr_labels(report),
+            "mermaid": build_mermaid_diagram(report),
             "signals": {
                 "size_label": signals.size_label,
                 "est_minutes": signals.est_minutes,
@@ -154,6 +192,66 @@ def create_app(
                 for f in findings[:25]
             ],
         }
+
+    @app.post("/api/demo-scan")
+    async def demo_scan(payload: DemoScanRequest) -> dict[str, Any]:
+        return _build_scan_payload(_normalize_demo_diff(payload.diff))
+
+    @app.post("/api/scan-public-pr")
+    async def scan_public_pr(payload: PublicPrScanRequest) -> dict[str, Any]:
+        owner, repo_name, pr_number = _parse_public_pr_ref(payload.pr_url)
+        repo_full_name = f"{owner}/{repo_name}"
+        headers_json = {
+            "Accept": "application/vnd.github+json",
+            "User-Agent": "pr-guard-ai-public-scanner",
+            "X-GitHub-Api-Version": "2022-11-28",
+        }
+        headers_diff = {
+            "Accept": "application/vnd.github.v3.diff",
+            "User-Agent": "pr-guard-ai-public-scanner",
+            "X-GitHub-Api-Version": "2022-11-28",
+        }
+        async with httpx.AsyncClient(timeout=15.0, transport=github_transport) as client:
+            if pr_number is None:
+                list_resp = await client.get(
+                    f"{cfg.github_api_base}/repos/{repo_full_name}/pulls",
+                    headers=headers_json,
+                    params={"state": "all", "per_page": 1},
+                )
+                if list_resp.status_code == 404:
+                    raise HTTPException(status_code=404, detail=f"Public repository {repo_full_name} not found.")
+                if list_resp.status_code >= 400:
+                    raise HTTPException(status_code=502, detail=f"GitHub API returned {list_resp.status_code}.")
+                prs = list_resp.json()
+                if not isinstance(prs, list) or not prs:
+                    raise HTTPException(status_code=404, detail=f"No pull requests found in {repo_full_name}.")
+                pr_number = int(prs[0]["number"])
+                pr_title = str(prs[0].get("title") or "")
+            else:
+                pr_title = ""
+
+            diff_resp = await client.get(
+                f"{cfg.github_api_base}/repos/{repo_full_name}/pulls/{pr_number}",
+                headers=headers_diff,
+            )
+            if diff_resp.status_code == 404:
+                raise HTTPException(status_code=404, detail=f"Public PR {repo_full_name}#{pr_number} not found.")
+            if diff_resp.status_code >= 400:
+                raise HTTPException(status_code=502, detail=f"GitHub API returned {diff_resp.status_code}.")
+
+        raw_diff = diff_resp.text
+        result = _build_scan_payload(raw_diff[:200_000])
+        result.update(
+            {
+                "repo": repo_full_name,
+                "pr_number": pr_number,
+                "pr_title": pr_title,
+                "pr_url": f"https://github.com/{repo_full_name}/pull/{pr_number}",
+                "diff_preview": raw_diff[:8000],
+                "truncated": len(raw_diff) > 200_000,
+            }
+        )
+        return result
 
     @app.get("/manifest/callback", response_class=HTMLResponse)
     async def manifest_callback(request: Request, code: str = "") -> HTMLResponse:
